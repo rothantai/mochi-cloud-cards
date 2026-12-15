@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf4e4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="麻糬手帳">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<title>麻糬的雲朵手帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#fbf4e4; --line:#eadfc6; --card:#fffdf8; --ink:#4b4036; --soft:#7d6f60;
+  --t:#bfe0ec; --t2:#dff0f6; --td:#2f6274;
+  --font:"Huninn",ui-rounded,"PingFang TC","Microsoft JhengHei",sans-serif;
+  --en:ui-rounded,"SF Pro Rounded","Huninn","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%;overflow-x:hidden}
+/* 手帳紙：淡淡的點點格線 */
+#app{max-width:480px;margin:0 auto;min-height:100dvh;background-image:radial-gradient(var(--line) 1.2px,transparent 1.3px);background-size:20px 20px;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--td);outline-offset:2px}
+h1,h2,p{margin:0}
+.view{flex:1;padding:calc(18px + env(safe-area-inset-top)) 20px calc(104px + env(safe-area-inset-bottom))}
+.title{font-size:27px;line-height:1.3;font-weight:400}
+.sub{color:var(--soft);font-size:15px}
+.en{font-family:var(--en);font-weight:700}
+
+/* 紙膠帶 */
+.tape{position:absolute;height:26px;width:104px;background:repeating-linear-gradient(115deg,var(--t) 0 9px,var(--t2) 9px 18px);opacity:.92;transform:rotate(-4deg);
+  clip-path:polygon(0 0,3% 20%,0 40%,3% 60%,0 80%,3% 100%,97% 100%,100% 80%,97% 60%,100% 40%,97% 20%,100% 0)}
+.sheet{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:26px 18px 18px;margin-top:26px;box-shadow:0 3px 0 rgba(120,95,60,.06)}
+.sheet>.tape{top:-13px;left:22px}
+
+.btn{display:block;width:100%;min-height:60px;border-radius:18px;padding:12px 18px;font-size:20px;background:var(--td);color:#fff;box-shadow:0 4px 0 rgba(75,64,54,.18)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(75,64,54,.18)}
+.btn.light{background:var(--card);color:var(--td);border:2px solid var(--t)}
+.btn+.btn{margin-top:12px}
+.btn:disabled{opacity:.45}
+
+/* 首頁 */
+.hero{text-align:center;padding-top:8px}
+.hero .cat{width:210px;margin:4px auto 0}
+.cloud{position:relative;display:inline-block;background:#fff;border-radius:40px;padding:12px 24px;margin:10px 0 2px;box-shadow:0 2px 0 var(--line)}
+.cloud::after{content:"";position:absolute;bottom:-9px;left:50%;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:12px 11px 0 -4px #fff}
+.today{display:flex;gap:10px;margin-bottom:16px}
+.today div{flex:1;text-align:center;background:var(--t2);border-radius:12px;padding:10px 4px}
+.today b{display:block;font-size:25px;line-height:1.25;font-weight:400;color:var(--td)}
+.today span{font-size:14px;color:var(--soft)}
+
+/* 底部索引標籤 */
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+#nav button{flex:1;min-height:56px;border-radius:14px;font-size:14px;color:var(--soft);line-height:1.3}
+#nav i{display:block;font-style:normal;font-size:22px}
+#nav button.on{background:var(--t2);color:var(--td)}
+
+/* 刷卡 */
+#play{height:100dvh;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;height:48px;flex:none}
+.bar button{width:48px;height:48px;font-size:24px;border-radius:50%;margin-left:-10px;color:var(--soft)}
+.track{flex:1;height:12px;border-radius:9px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:0;border-radius:9px;background:var(--t);transition:width .35s}
+.perch{height:74px;flex:none;position:relative;z-index:3;pointer-events:none}
+.perch .cat{position:absolute;right:14px;bottom:-9px;width:104px}
+.stage{flex:1;min-height:0;max-height:580px;perspective:1200px;position:relative}
+.polaroid{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .38s ease;animation:in .24s ease-out}
+.polaroid.flip{transform:rotateY(180deg)}
+@keyframes in{from{translate:0 18px;opacity:0}}
+.face{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 5px 0 rgba(120,95,60,.08);padding:14px 14px 18px;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.face>.tape{top:-13px;left:16px;z-index:2}
+.photo{flex:1;min-height:0;border-radius:5px;background:var(--t2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;text-align:center}
+.photo .emo{font-size:clamp(52px,11vh,86px);line-height:1.15}
+.word{font-size:38px;line-height:1.15;color:var(--td);overflow-wrap:anywhere}
+.word.long{font-size:29px}
+.zh{font-size:24px}
+.cap{flex:none;padding:12px 4px 0;text-align:center;min-height:84px;display:flex;flex-direction:column;justify-content:center}
+.cap .en{font-size:20px;line-height:1.35}
+.cap .ezh{color:var(--soft);font-size:16px}
+.cap mark{background:linear-gradient(transparent 58%,var(--t) 58%);color:inherit}
+.gap{display:inline-block;min-width:74px;border-bottom:3px dashed var(--td);height:1em;vertical-align:-2px}
+.say{width:138px;height:138px;border-radius:50%;background:var(--td);color:#fff;display:grid;place-items:center;box-shadow:0 6px 0 rgba(75,64,54,.18)}
+.say svg{width:62px;height:62px}
+.say:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(75,64,54,.18)}
+.talking .say{animation:pulse .7s ease-in-out infinite alternate}
+@keyframes pulse{to{scale:1.06}}
+.mini{display:flex;gap:10px;margin-top:8px;flex:none}
+.mini button{flex:1;min-height:50px;border-radius:14px;background:#fff;border:2px solid var(--t);color:var(--td);font-size:16px}
+.acts{flex:none;padding-top:20px;min-height:104px}
+.rate{display:flex;gap:10px}
+.rate button{flex:1;min-height:76px;border-radius:18px;font-size:18px;line-height:1.3;box-shadow:0 4px 0 rgba(75,64,54,.14)}
+.rate button:active{transform:translateY(3px);box-shadow:none}
+.rate .r0{background:#e9e0f2;color:#59456f}.rate .r1{background:#fbe7b8;color:#6c4f10}.rate .r2{background:#cfe8c9;color:#2f5a2b}
+
+/* 完成畫面 */
+.done{text-align:center}
+.award{position:relative;height:214px;margin:2px 0 4px}
+.sticker{display:inline-grid;place-items:center;background:#fff;border-radius:50%;box-shadow:0 2px 7px rgba(90,70,40,.2);line-height:1}
+.award .sticker{position:absolute;left:8%;top:22px;width:126px;height:126px;font-size:72px;rotate:-8deg;animation:pop .45s .25s backwards}
+.paw{color:#c25c5c;border:4px solid currentColor;border-radius:50%;display:grid;place-items:center}
+.paw svg{width:62%;fill:currentColor}
+.award .paw{position:absolute;right:8%;top:38px;width:128px;height:128px;rotate:12deg;animation:stamp .4s backwards}
+@keyframes stamp{from{scale:2;opacity:0}}
+@keyframes pop{from{scale:.3;opacity:0}}
+
+/* 圖鑑 */
+.grp{margin-top:34px}
+.grp .words{display:grid;gap:8px}
+.w{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;text-align:left;background:var(--t2);border-radius:12px;padding:8px 12px}
+.w .emo{font-size:30px;width:38px;text-align:center;flex:none}
+.w .tx{flex:1;min-width:0;line-height:1.35}
+.w .tx b{display:block;font-size:18px;overflow-wrap:anywhere}
+.w .tx span{font-size:15px}
+.w .rt{flex:none;text-align:right;font-size:15px;line-height:1.4;color:#a87508;letter-spacing:1px}
+.w .rt em{display:block;font-style:normal;font-size:13px;color:#59456f;letter-spacing:0}
+.w.no{background:none;border:2px dashed var(--line);color:var(--soft)}
+
+/* 手帳 */
+.page{padding-bottom:50px}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 6px}
+.slot{text-align:center;font-size:14px;color:var(--soft);position:relative}
+.slot .sticker{width:76px;height:76px;font-size:44px}
+.slot .paw{position:absolute;right:2px;top:44px;width:36px;height:36px;border-width:2px;rotate:14deg;background:rgba(255,253,248,.85)}
+.slot.empty i{display:block;width:76px;height:76px;margin:0 auto;border-radius:50%;border:2px dashed var(--line)}
+.flowers{position:absolute;right:12px;bottom:10px;font-size:21px;letter-spacing:2px}
+
+/* 家長 */
+.stat{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line)}
+.stat:last-child{border:0}
+.stat b{font-weight:400;color:var(--td);text-align:right}
+textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;padding:10px;font:16px/1.4 ui-monospace,Consolas,monospace;background:#fff;color:var(--ink);word-break:break-all;resize:none;margin:10px 0}
+.msg{min-height:26px;margin-top:8px;color:var(--td)}
+
+/* 麻糬 */
+.cat svg{display:block;width:100%;overflow:visible}
+.cat .shut,.cat .zz,.cat .yarn{display:none}
+.cat.sleep .open,.cat.roll .open{display:none}
+.cat.sleep .shut,.cat.roll .shut,.cat.sleep .zz{display:inline}
+.cat.yarnplay .yarn{display:inline}
+.cat svg{transform-origin:50% 92%}
+.cat.idle svg,.cat.sleep svg{animation:breathe 2.8s ease-in-out infinite alternate}
+.cat.jump svg{animation:jump .5s ease-out}
+.cat.roll svg{animation:roll .95s ease-in-out;transform-origin:50% 60%}
+.cat.nod svg{animation:nod .5s ease-in-out}
+.cat.tilt svg{animation:tilt 1.2s ease-in-out}
+.cat.yarnplay .yarn{animation:yarn 1.5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes breathe{to{transform:scale(1.03,.97)}}
+@keyframes jump{20%{transform:scale(1.1,.86)}55%{transform:translateY(-34px) scale(.95,1.07)}85%{transform:scale(1.07,.92)}}
+@keyframes roll{45%{transform:translateX(-120px) rotate(-360deg)}55%{transform:translateX(-120px) rotate(-360deg)}100%{transform:none}}
+@keyframes nod{25%,75%{transform:translateY(7px) scale(1.04,.93)}50%{transform:none}}
+@keyframes tilt{25%,75%{transform:rotate(-17deg)}}
+@keyframes yarn{from{transform:translateX(0)}to{transform:translateX(-22px) rotate(-150deg)}}
+
+/* 矮一點的手機（iPhone SE） */
+@media (max-height:700px){.perch{height:56px}.perch .cat{width:84px}.acts{padding-top:12px;min-height:88px}.rate button{min-height:66px}.say{width:112px;height:112px}.cap{min-height:70px;padding-top:8px}.photo{gap:2px;padding:8px}.photo .emo{font-size:46px}.word{font-size:32px}}
+@media (prefers-reduced-motion:reduce){*,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="view" class="view"></main>
+  <section id="play" hidden>
+    <div class="bar"><button id="quit" aria-label="先休息，回首頁">✕</button><div class="track"><i id="track"></i></div></div>
+    <div class="perch"><div id="buddy" class="cat idle"></div></div>
+    <div class="stage" id="stage"></div>
+    <div class="acts" id="acts"></div>
+  </section>
+  <nav id="nav">
+    <button data-go="home"><i>☁️</i>今天</button><button data-go="dex"><i>📖</i>圖鑑</button><button data-go="book"><i>🌸</i>手帳</button><button data-go="parent"><i>🏠</i>家長</button>
+  </nav>
+</div>
+<script>
+'use strict';
+/* ================= 字表：date | word | zh | emoji | example_en | example_zh =================
+   新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
+const WORDS=`
+2026-12-01|train|訓練|🐕|I train my dog every day.|我每天訓練我的狗。
+2026-12-01|command|命令|📣|My dog knows this command.|我的狗聽得懂這個命令。
+2026-12-01|stay|待著|🐾|Stay here with me.|跟我一起待在這裡。
+2026-12-01|treat|零食|🦴|My dog wants a treat.|我的狗想要一份零食。
+2026-12-01|praise|讚美|👏|Good dogs love praise.|乖狗狗喜歡被讚美。
+2026-12-02|trick|把戲|🎩|My cat can do a trick.|我的貓會表演一個把戲。
+2026-12-02|energy|精力|⚡|I have no energy today.|我今天沒有精力。
+2026-12-02|sound|聽起來|👂|You sound happy today.|你今天聽起來很開心。
+2026-12-02|besides|除了…之外|➕|Who is here besides you?|除了你之外，還有誰在這裡？
+2026-12-02|reward|獎賞|🏅|This cake is your reward.|這個蛋糕是你的獎賞。
+2026-12-03|Christmas|聖誕節|🎄|Christmas is in December.|聖誕節在十二月。
+2026-12-03|look forward to|期待|🤩|I look forward to summer.|我很期待夏天。
+2026-12-03|century|世紀|🏛️|This house is a century old.|這間房子有一個世紀那麼老了。
+2026-12-03|poor|貧窮的|🪙|The poor man has no money.|那個貧窮的人沒有錢。
+2026-12-03|window|窗戶|🪟|Please open the window.|請打開窗戶。
+2026-12-04|grow up|長大|🌱|I want to grow up fast.|我想要快點長大。
+2026-12-04|story|故事|📚|Dad told me a funny story.|爸爸跟我說了一個好笑的故事。
+2026-12-04|coin|硬幣|🪙|I found a coin today.|我今天撿到一枚硬幣。
+2026-12-04|kindness|仁慈|💗|Thank you for your kindness.|謝謝你的仁慈。
+2026-12-04|tradition|傳統|🏮|This dinner is a family tradition.|這頓晚餐是我們家的傳統。
+2026-12-07|warm|溫暖的|🔥|My bed is so warm.|我的床好溫暖。
+2026-12-07|coat|大衣|🧥|Wear your coat. It's cold!|穿上你的大衣，外面很冷！
+2026-12-07|glove|手套|🧤|I lost one glove.|我弄丟了一隻手套。
+2026-12-07|boot|靴子|👢|There is water in my boot.|我的靴子裡有水。
+2026-12-07|closet|衣櫃|🚪|My clothes are in the closet.|我的衣服在衣櫃裡。
+2026-12-08|sweater|毛衣|🧶|Grandma made me this sweater.|奶奶幫我織了這件毛衣。
+2026-12-08|size|尺寸|📏|What size are your shoes?|你的鞋子是什麼尺寸？
+2026-12-08|expensive|昂貴的|💎|That phone is too expensive.|那支手機太昂貴了。
+2026-12-08|sock|襪子|🧦|My sock has a hole.|我的襪子破了一個洞。
+2026-12-08|pants|褲子|👖|These pants are too long.|這件褲子太長了。
+2026-12-09|quietly|安靜地|🤫|The cat walks quietly.|那隻貓安靜地走路。
+2026-12-09|top|最佳的|🔝|She is a top student.|她是最頂尖的學生。
+2026-12-09|reply|回答|↩️|Please reply to my question.|請回答我的問題。
+2026-12-09|upset|難過的|😢|Why are you so upset?|你為什麼這麼難過？
+2026-12-09|toward|朝向|➡️|The dog ran toward me.|那隻狗朝著我跑過來。
+2026-12-10|history|歷史|📜|I like history class.|我喜歡歷史課。
+2026-12-10|science|科學|🔬|We have science class today.|我們今天有科學課。
+2026-12-10|object|物品|📦|What is that red object?|那個紅色的物品是什麼？
+2026-12-10|past|過去|⏳|Grandpa talks about the past.|爺爺會聊起過去的事。
+2026-12-10|child|小孩|🧒|The child is playing outside.|那個小孩正在外面玩。
+2026-12-11|instant|速食的|🍜|I eat instant noodles at night.|我晚上會吃速食麵。
+2026-12-11|passenger|乘客|🧳|The bus has only one passenger.|公車上只有一位乘客。
+2026-12-11|strange|奇怪的|👽|I heard a strange noise.|我聽到一個奇怪的聲音。
+2026-12-11|toilet|廁所|🚽|Where is the toilet?|廁所在哪裡？
+2026-12-11|hair|頭髮|💇|My sister has long hair.|我姊姊有一頭長頭髮。
+2026-12-14|put on|穿戴|👒|Put on your hat.|戴上你的帽子。
+2026-12-14|another|另一個|🍪|Can I have another cookie?|我可以再吃一塊餅乾嗎？
+2026-12-14|pair|一雙|👟|I need a pair of shoes.|我需要一雙鞋子。
+2026-12-14|step|踏出|👣|Step out of the car.|踏出車子吧。
+2026-12-14|go to the bathroom|上廁所|🚻|I need to go to the bathroom.|我需要去上廁所。
+2026-12-15|nature|大自然|🌳|I love walking in nature.|我喜歡在大自然裡散步。
+2026-12-15|form|形成|☁️|Clouds form in the sky.|雲在天空中形成。
+2026-12-15|underground|地下的|🕳️|There is an underground river here.|這裡有一條地下河流。
+2026-12-15|surface|表面|🌊|A leaf is on the water's surface.|水的表面有一片葉子。
+2026-12-15|relax|放鬆|🛀|I relax at home on Sundays.|我星期天在家放鬆。
+2026-12-16|trip|旅行|🗺️|We had a fun trip.|我們有一趟好玩的旅行。
+2026-12-16|pool|水池|🏊|The kids swim in the pool.|孩子們在水池裡游泳。
+2026-12-16|temperature|溫度|🌡️|What is the temperature today?|今天的溫度是幾度？
+2026-12-16|problem|問題|❓|This math problem is hard.|這個數學問題很難。
+2026-12-16|pain|疼痛|🤕|I have a pain in my leg.|我的腿有點疼痛。
+2026-12-17|wonderful|極好的|🌈|We had a wonderful day.|我們度過了極好的一天。
+2026-12-17|ice-skate|滑冰|⛸️|Can you ice-skate?|你會滑冰嗎？
+2026-12-17|bright|明亮的|☀️|The sun is bright today.|今天的太陽很明亮。
+2026-12-17|light|燈光|💡|Please turn off the light.|請關掉燈光。
+2026-12-17|chocolate|巧克力|🍫|I love hot chocolate.|我最愛熱巧克力。
+2026-12-18|sparkle|閃耀|✨|The stars sparkle at night.|星星在夜晚閃耀。
+2026-12-18|tunnel|隧道|🚇|The train is in the tunnel.|火車在隧道裡。
+2026-12-18|transform|變換|🦋|Snow can transform a city.|雪可以讓城市變換模樣。
+2026-12-18|church|教堂|⛪|They sing at church on Sunday.|他們星期天在教堂唱歌。
+2026-12-18|magical|魔幻的|🪄|The snow looks magical.|這場雪看起來很魔幻。
+2026-12-21|chat|聊天|💬|I chat with my friends online.|我在網路上和朋友聊天。
+2026-12-21|message|訊息|💌|I got a message from Mom.|我收到媽媽的訊息。
+2026-12-21|right away|馬上|🏃|Please come home right away.|請馬上回家。
+2026-12-21|while|片刻|🪑|Sit down for a while.|坐下來休息片刻。
+2026-12-21|gym|健身房|🏋️|Dad goes to the gym.|爸爸會去健身房。
+2026-12-22|fancy|華麗的|👗|She has a fancy dress.|她有一件華麗的洋裝。
+2026-12-22|agree|同意|🤝|I agree with you.|我同意你的看法。
+2026-12-22|decide|決定|🤔|I can't decide what to eat.|我沒辦法決定要吃什麼。
+2026-12-22|in person|親自|🙋|I met the singer in person.|我親自見到了那位歌手。
+2026-12-22|interview|面試|💼|My brother has an interview today.|我哥哥今天有一場面試。
+2026-12-23|culture|文化|🎎|I like Japanese culture.|我喜歡日本文化。
+2026-12-23|present|禮物|🎁|This present is for you.|這個禮物是給你的。
+2026-12-23|major|主要的|🏙️|Taipei is a major city.|台北是一座主要城市。
+2026-12-23|wedding|婚禮|💒|My aunt's wedding is today.|我阿姨的婚禮在今天。
+2026-12-23|useful|有用的|🧰|This book is very useful.|這本書非常有用。
+2026-12-24|miss|想念|🥺|I miss my old school.|我想念以前的學校。
+2026-12-24|hike|健行|🥾|We hike every weekend.|我們每個週末都去健行。
+2026-12-24|welcome|不客氣|😊|You're welcome, my friend!|不客氣，我的朋友！
+2026-12-24|tricky|棘手的|🧩|This question is tricky.|這個題目很棘手。
+2026-12-24|death|死亡|🥀|The dog's death made us sad.|那隻狗的死亡讓我們很難過。
+2026-12-25|fresh|新鮮的|🍎|These apples are fresh.|這些蘋果很新鮮。
+2026-12-25|photo|照片|📷|Let's take a photo.|我們來拍一張照片吧。
+2026-12-25|farmer|農夫|🧑‍🌾|The farmer has ten cows.|那位農夫有十頭牛。
+2026-12-25|visitor|遊客|🎒|He is a visitor from Japan.|他是來自日本的遊客。
+2026-12-25|soil|土壤|🪴|Plants grow in soil.|植物長在土壤裡。
+2026-12-28|healthy|健康的|🥗|Fruit is healthy food.|水果是健康的食物。
+2026-12-28|book club|讀書俱樂部|📖|Our book club meets on Friday.|我們的讀書俱樂部星期五聚會。
+2026-12-28|budget|預算|🧮|My budget is small this month.|我這個月的預算很少。
+2026-12-28|dollar|元|💵|This pen is one dollar.|這支筆一元。
+2026-12-28|schedule|計畫表|🗓️|My schedule is full today.|我今天的計畫表排滿了。
+2026-12-29|mitten|連指手套|❄️|The baby lost a mitten.|寶寶弄丟了一隻連指手套。
+2026-12-29|pocket|口袋|🔑|My keys are in my pocket.|我的鑰匙在口袋裡。
+2026-12-29|frog|青蛙|🐸|The frog is green.|那隻青蛙是綠色的。
+2026-12-29|rabbit|兔子|🐰|The rabbit likes carrots.|那隻兔子喜歡紅蘿蔔。
+2026-12-29|hop|跳躍|🦘|I can hop on one foot.|我可以單腳跳躍。
+2026-12-30|crowded|擁擠的|🚌|The bus is so crowded.|公車好擁擠。
+2026-12-30|wolf|狼|🐺|The wolf lives in the forest.|那隻狼住在森林裡。
+2026-12-30|bear|熊|🐻|The bear is sleeping.|那隻熊正在睡覺。
+2026-12-30|tiny|極小的|🐜|Look at that tiny bug!|看那隻極小的蟲子！
+2026-12-30|sneeze|打噴嚏|🤧|Cats make me sneeze.|貓會讓我打噴嚏。
+2026-12-31|time flies|光陰似箭|⏰|Time flies when we play.|我們玩的時候，光陰似箭。
+2026-12-31|in the blink of an eye|一眨眼|😉|He left in the blink of an eye.|他一眨眼就離開了。
+2026-12-31|before you know it|在你察覺之前|🍃|Summer will come before you know it.|在你察覺之前，夏天就來了。
+2026-12-31|from time to time|有時|🔁|I cook from time to time.|我有時會煮飯。
+2026-12-31|make time|挪出時間|🕰️|Please make time for breakfast.|請挪出時間吃早餐。
+`.trim().split('\n').map(l=>{const [date,word,zh,emoji,example_en,example_zh]=l.split('|');return {word,zh,emoji,example_en,example_zh,date}});
+const BY=Object.fromEntries(WORDS.map(w=>[w.word,w]));
+const GROUPS=[...new Set(WORDS.map(w=>w.date))];
+const STICKERS=['☁️','🧸','🍓','🌙','🐥','🍡','🎀','🍄','🐳','🍰','⭐','🌷','🐑','🍩','🪁','🦔','🍑','🎈','🐧','🍮','🌻','🐿️','🧁','🦢'];
+
+const NEW_PER_DAY=10, REVIEW_CAP=60, STEPS=[1,3,7,14,30,60], MAX_IV=60, HARD_AT=3, EASY_AGAIN=2;
+const KEY='mochi-cloud-v1';
+
+/* ================= 狀態 =================
+   S.w[單字]=[認識日, 聽力卡, 認讀卡]；卡=[間隔, 到期日, 連續忘記, 連續記住, 是否難字]
+   S.day={d, q:佇列, done, new, cards, combo}；佇列項目=[類型 M/L/R, 單字]
+   S.st=[[日期, 貼紙編號], …]，一天最多一筆。日期一律是「第幾天」的整數（當地午夜換日）。 */
+let S;
+const dayNo=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/864e5};
+const fmt=d=>{const x=new Date(d*864e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()};
+const blank=()=>({v:1,w:{},st:[],day:null});
+let saveFailed=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveFailed=false}catch(e){saveFailed=true}}
+
+const int=(x,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi;
+const okCard=c=>Array.isArray(c)&&c.length===5&&int(c[0],0,MAX_IV)&&int(c[1],0,1e6)&&int(c[2],0,1e6)&&int(c[3],0,1e6)&&int(c[4],0,1);
+/* 讀進來的資料（localStorage 或存檔碼）都先檢查；格式不對就回傳 null */
+function clean(o){
+  if(!o||o.v!==1||typeof o.w!=='object'||!o.w||!Array.isArray(o.st))return null;
+  const r=blank();
+  for(const k of Object.keys(o.w)){const x=o.w[k];if(!Object.hasOwn(BY,k))continue;
+    if(!Array.isArray(x)||!int(x[0],0,1e6)||!okCard(x[1])||!okCard(x[2]))return null;r.w[k]=[x[0],x[1],x[2]]}
+  for(const s of o.st){if(!Array.isArray(s)||!int(s[0],0,1e6)||!int(s[1],0,STICKERS.length-1))return null;r.st.push([s[0],s[1]])}
+  const d=o.day;
+  if(d){
+    if(!int(d.d,0,1e6)||!Array.isArray(d.q)||![d.done,d.new,d.cards,d.combo].every(n=>int(n,0,1e6)))return null;
+    const q=d.q.filter(i=>Array.isArray(i)&&['M','L','R'].includes(i[0])&&Object.hasOwn(BY,i[1])&&(i[0]==='M')===!r.w[i[1]]);
+    r.day={d:d.d,q,done:d.done,new:d.new,cards:d.cards,combo:d.combo};
+  }
+  return r;
+}
+function load(){try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}S=S||blank()}
+
+/* ================= 排程 ================= */
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const unmet=()=>WORDS.filter(w=>!S.w[w.word]);
+const queued=()=>new Set(S.day.q.filter(i=>i[0]==='M').map(i=>i[1]));
+function addNew(){const has=queued();unmet().filter(w=>!has.has(w.word)).slice(0,NEW_PER_DAY).forEach(w=>S.day.q.push(['M',w.word]))}
+function ensureDay(){
+  const t=dayNo();
+  if(S.day&&S.day.d===t)return;
+  const due=[];
+  for(const k in S.w)[['L',1],['R',2]].forEach(([type,i])=>{const c=S.w[k][i];if(c[1]<=t)due.push([type,k,c[1]])});
+  due.sort((a,b)=>a[2]-b[2]);
+  const pick=shuffle(due.slice(0,REVIEW_CAP)).map(x=>[x[0],x[1]]);   // 超過上限的維持到期，之後幾天自然補上
+  // 先聽力、後認讀：避免認讀卡先洩漏聽力卡的答案
+  S.day={d:t,q:[...pick.filter(x=>x[0]==='L'),...pick.filter(x=>x[0]==='R')],done:0,new:0,cards:0,combo:0};
+  addNew();save();
+}
+function meet(word){const t=S.day.d;S.w[word]=[t,[0,t,0,0,0],[0,t+1,0,0,0]];S.day.q.push(['L',word]);S.day.new++}
+/* g：0 忘記了、1 有點難、2 記住了 */
+function grade(c,g,t){
+  if(g===0){c[0]=1;c[2]++;c[3]=0;if(c[2]>=HARD_AT)c[4]=1}
+  else{
+    c[2]=0;
+    if(g===1){c[0]=Math.min(MAX_IV,Math.max(1,Math.ceil(c[0]*1.5)));c[3]=0}
+    else{c[0]=STEPS.find(s=>s>c[0])||MAX_IV;if(++c[3]>=EASY_AGAIN)c[4]=0}
+  }
+  c[1]=t+c[0];
+}
+const isHard=w=>S.w[w]&&(S.w[w][1][4]||S.w[w][2][4]);
+function stars(w){const x=S.w[w];if(!x||!x[1][0])return 0;if(!x[2][0])return 1;const m=Math.min(x[1][0],x[2][0]);return m>=30?5:m>=14?4:m>=7?3:m>=3?2:1}
+
+/* ================= 發音 ================= */
+const synth=window.speechSynthesis;let voice=null,keep=null;
+function pickVoice(){if(!synth)return;const v=synth.getVoices().filter(x=>/^en[-_]US/i.test(x.lang));
+  voice=v.find(x=>/Samantha|Ava|Allison/i.test(x.name))||v.find(x=>/Google|Aria|Jenny/i.test(x.name))||v.find(x=>x.default)||v[0]||null}
+if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice)}
+/* 第一次一定由「開始」按鈕呼叫（iOS Safari 需要手勢），之後才會自動播放 */
+function speak(text,cb){
+  let ended=false;const fin=()=>{if(ended)return;ended=true;if(keep===u)document.body.classList.remove('talking');cb&&cb()};
+  let u=null;
+  if(!synth||!window.SpeechSynthesisUtterance){setTimeout(fin,300);return}
+  if(!voice)pickVoice();
+  if(synth.speaking||synth.pending)synth.cancel();
+  u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=1;
+  u.onend=u.onerror=fin;keep=u;document.body.classList.add('talking');synth.speak(u);
+  setTimeout(fin,cb?2600:6000);
+}
+
+/* ================= 麻糬 ================= */
+const CAT=`<svg viewBox="0 0 140 104" aria-hidden="true">
+<path d="M113 84c16 1 22-13 15-22" fill="none" stroke="#d9c7ae" stroke-width="9" stroke-linecap="round"/>
+<path d="M30 40 34 10c1-5 5-5 8-2l16 17M110 40l-4-30c-1-5-5-5-8-2L82 25" fill="#fff" stroke="#8a7664" stroke-width="3" stroke-linejoin="round"/>
+<path d="M39 28l1-10 8 9zM101 28l-1-10-8 9z" fill="#f6c6c2"/>
+<path d="M70 20c34 0 50 22 50 48 0 21-13 31-50 31S20 89 20 68c0-26 16-48 50-48z" fill="#fff" stroke="#8a7664" stroke-width="3"/>
+<path d="M58 22c3 9 8 12 12 12s9-3 12-12" fill="#ecd9bd"/>
+<g class="open" fill="#4b4036"><circle cx="50" cy="57" r="5"/><circle cx="90" cy="57" r="5"/><circle cx="52" cy="55" r="1.7" fill="#fff"/><circle cx="92" cy="55" r="1.7" fill="#fff"/></g>
+<g class="shut" fill="none" stroke="#4b4036" stroke-width="3" stroke-linecap="round"><path d="M44 57q6 6 12 0M84 57q6 6 12 0"/></g>
+<ellipse cx="38" cy="69" rx="7" ry="4.5" fill="#f9d3cd"/><ellipse cx="102" cy="69" rx="7" ry="4.5" fill="#f9d3cd"/>
+<path d="M63 66q3.500 5 7 0q3.500 5 7 0" fill="none" stroke="#4b4036" stroke-width="2.600" stroke-linecap="round"/>
+<path d="M50 98q0-9 8-9t8 9M74 98q0-9 8-9t8 9" fill="#fff" stroke="#8a7664" stroke-width="3" stroke-linecap="round"/>
+<g class="zz" fill="#7d6f60" font-family="sans-serif" font-weight="700"><text x="118" y="26" font-size="17">z</text><text x="130" y="12" font-size="12">z</text></g>
+<g class="yarn"><circle cx="18" cy="88" r="14" fill="#efb0a8"/><path d="M7 83q11-8 22 2M5 90q13-6 26 1M12 99q4-12 14-21" fill="none" stroke="#c9756c" stroke-width="2"/></g></svg>`;
+const PAW='<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="66" rx="25" ry="20"/><ellipse cx="18" cy="45" rx="9" ry="13"/><ellipse cx="38" cy="25" rx="9.500" ry="14"/><ellipse cx="62" cy="25" rx="9.500" ry="14"/><ellipse cx="82" cy="45" rx="9" ry="13"/></svg>';
+const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L13 19V5L7.500 9.500z" fill="currentColor"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg>';
+const $=s=>document.querySelector(s);
+let moodT;
+function mood(m,ms){const b=$('#buddy');clearTimeout(moodT);b.className='cat';void b.offsetWidth;b.className='cat '+m;moodT=setTimeout(()=>b.className='cat idle',ms)}
+
+/* ================= 共用 ================= */
+function theme(el,date){const h=(GROUPS.indexOf(date)*67+195)%360;el.style.setProperty('--t',`hsl(${h} 58% 80%)`);el.style.setProperty('--t2',`hsl(${h} 60% 93%)`);el.style.setProperty('--td',`hsl(${h} 42% 30%)`)}
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const around=(w,fn)=>w.example_en.replace(new RegExp('(^|[^A-Za-z])('+esc(w.word)+')(?![A-Za-z])','i'),(_,pre,m)=>pre+fn(m));
+const big=w=>`<div class="word en${w.word.length>11?' long':''}">${w.word}</div>`;
+const full=w=>`<div class="cap"><div class="en">${around(w,m=>`<mark>${m}</mark>`)}</div><div class="ezh">${w.example_zh}</div></div>`;
+const listen='<div class="mini"><button data-say="word">再聽一次</button><button data-say="ex">聽例句</button></div>';
+
+/* ================= 刷卡 ================= */
+let cur=null,busy=false,flipped=false;
+function openPlay(){ensureDay();$('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);next()}
+function closePlay(){synth&&synth.cancel();cur=null;$('#play').hidden=true;$('#view').hidden=$('#nav').hidden=false}
+function progress(){const d=S.day,left=d.q.reduce((n,i)=>n+(i[0]==='M'?2:1),0);$('#track').style.width=(d.done+left?100*d.done/(d.done+left):0)+'%'}
+function next(){
+  busy=false;flipped=false;
+  const it=S.day.q[0];progress();
+  if(!it){finish();return}
+  const w=BY[it[1]],type=it[0];cur={type,w};
+  theme($('#play'),w.date);
+  const tape='<span class="tape"></span>';
+  const el=document.createElement('div');el.className='polaroid';el.dataset.type=type;
+  if(type==='M')el.innerHTML=`<div class="face">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+  else if(type==='L')el.innerHTML=`<div class="face front">${tape}<div class="photo"><button class="say" data-say="word" aria-label="播放發音">${SPEAKER}</button></div><div class="cap">聽聽看，是什麼意思呢？</div></div>
+    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+  else el.innerHTML=`<div class="face front">${tape}<div class="photo">${big(w)}</div><div class="cap"><div class="en">${around(w,()=>'<span class="gap"></span>')}</div></div></div>
+    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+  $('#stage').replaceChildren(el);
+  $('#acts').innerHTML=type==='M'?'<button class="btn" data-act="meet">認識了</button>':'<button class="btn" data-act="flip">翻面</button>';
+  if(type!=='R')speak(w.word);
+}
+function flip(){
+  if(flipped||busy||!cur||cur.type==='M')return;flipped=true;
+  const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');
+  $('#acts').innerHTML='<div class="rate"><button class="r0" data-rate="0">忘記了</button><button class="r1" data-rate="1">有點難</button><button class="r2" data-rate="2">記住了</button></div>';
+}
+function doMeet(){if(busy)return;busy=true;S.day.q.shift();meet(cur.w.word);S.day.done++;save();mood('nod',500);setTimeout(next,180)}
+function rate(g){
+  if(busy||!flipped)return;busy=true;
+  const {type,w}=cur,d=S.day;
+  grade(S.w[w.word][type==='L'?1:2],g,d.d);
+  const it=d.q.shift();d.done++;d.cards++;
+  if(g===0)d.q.push(it);
+  d.combo=g===2?d.combo+1:0;
+  save();
+  if(g===0){mood('tilt',1200);const t0=Date.now();speak(w.word,()=>setTimeout(next,Math.max(150,900-(Date.now()-t0))))}
+  else if(g===1){mood('nod',500);setTimeout(next,420)}
+  else{const roll=d.combo%5===0;mood(roll?'roll':'jump',roll?950:500);setTimeout(next,roll?900:420)}
+}
+function finish(){
+  const first=!S.st.some(s=>s[0]===S.day.d)&&S.day.done>0;
+  if(first){S.st.push([S.day.d,S.st.length%STICKERS.length]);S.day.combo=0;save()}
+  closePlay();go('home',first?'first':'more');
+}
+
+/* ================= 頁面 ================= */
+const V=$('#view');let tab='home';
+function go(t,how){tab=t;[...$('#nav').children].forEach(b=>{const on=b.dataset.go===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  V.className='view';({home,dex,book,parent})[t](how);window.scrollTo(0,0)}
+
+function home(how){
+  ensureDay();
+  const d=S.day,left=d.q.length,nw=d.q.filter(i=>i[0]==='M').length,rest=unmet().length;
+  const stamped=S.st.find(s=>s[0]===d.d);
+  theme(document.documentElement,(unmet()[0]||WORDS[WORDS.length-1]).date);
+  if(left){
+    const say=d.done?'麻糬在等你繼續喔':Object.keys(S.w).length?'今天也一起翻手帳吧':'你好，我是麻糬！';
+    V.innerHTML=`<div class="hero"><h1 class="title">麻糬的雲朵手帳</h1><p class="cloud">${say}</p>${saveFailed?'<p class="sub">目前無法儲存進度，請關閉無痕模式再使用。</p>':''}<div class="cat idle">${CAT}</div></div>
+      <div class="sheet"><span class="tape"></span><div class="today">${nw?`<div><b>${nw}</b><span>個新字要認識</span></div>`:''}${left-nw?`<div><b>${left-nw}</b><span>張卡片要翻</span></div>`:''}</div>
+      <button class="btn" data-act="start">${d.done?'繼續':'開始'}</button></div>`;
+  }else{
+    const nap=S.st.length%2;
+    V.innerHTML=`<div class="done"><h1 class="title">${how==='more'?'超前的也翻完了！':stamped?'今天的手帳完成了！':'今天沒有要翻的卡片'}</h1>
+      ${stamped?`<div class="award"><span class="sticker">${STICKERS[stamped[1]]}</span><span class="paw">${PAW}</span></div>`:''}
+      <div class="cat ${nap?'sleep':'yarnplay'}" style="width:${stamped?150:210}px;margin:0 auto 4px">${CAT}</div>
+      <p class="sub">${nap?'麻糬睡著了，明天見':'麻糬玩毛線去了，明天見'}</p></div>
+      <div class="sheet"><span class="tape"></span>${rest?`<button class="btn" data-act="more">再來 ${Math.min(NEW_PER_DAY,rest)} 個新字（超前）</button>`:'<p style="text-align:center;margin-bottom:14px">這個月的字全部認識了！</p>'}<button class="btn light" data-go="book">看我的手帳</button></div>`;
+  }
+}
+function dex(){
+  V.innerHTML=`<h1 class="title">單字圖鑑</h1><p class="sub">星星越多，記得越牢。點一下可以聽發音。</p>`+GROUPS.map(g=>{
+    const ws=WORDS.filter(w=>w.date===g);
+    return `<section class="sheet grp" data-date="${g}"><span class="tape"></span><h2 class="sub" style="margin:0 0 10px">${+g.slice(5,7)}/${+g.slice(8)}</h2><div class="words">`+ws.map(w=>{
+      if(!S.w[w.word])return '<div class="w no"><span class="emo">☁️</span><span class="tx">還沒認識</span></div>';
+      const n=stars(w.word);
+      return `<button class="w" data-w="${w.word}"><span class="emo">${w.emoji}</span><span class="tx"><b class="en">${w.word}</b><span>${w.zh}</span></span><span class="rt" aria-label="${n} 顆星">${'★'.repeat(n)+'☆'.repeat(5-n)}${isHard(w.word)?'<em>難字</em>':''}</span></button>`}).join('')+'</div></section>'}).join('');
+  V.querySelectorAll('[data-date]').forEach(e=>theme(e,e.dataset.date));
+}
+function book(){
+  const per=6,n=Math.max(1,Math.ceil(S.st.length/per));let h=`<h1 class="title">手帳貼紙</h1><p class="sub">${S.st.length?`已經開了 ${S.st.length} 朵小花`:'刷完今天的卡片，就會得到第一張貼紙'}</p>`;
+  for(let p=n-1;p>=0;p--){const a=S.st.slice(p*per,p*per+per);
+    h+=`<section class="sheet page" data-p="${p}"><span class="tape"></span><div class="slots">`+Array.from({length:per},(_,i)=>a[i]?`<div class="slot"><span class="sticker" style="rotate:${[-7,5,-3,8,-5,4][i]}deg">${STICKERS[a[i][1]]}</span><span class="paw">${PAW}</span><div>${fmt(a[i][0])}</div></div>`:'<div class="slot empty"><i></i><div>&nbsp;</div></div>').join('')+`</div><div class="flowers" aria-label="${a.length} 朵小花">${'🌸'.repeat(a.length)}</div></section>`}
+  V.innerHTML=h;V.querySelectorAll('[data-p]').forEach(e=>theme(e,GROUPS[(e.dataset.p*3)%GROUPS.length]));
+}
+function parent(){
+  ensureDay();
+  const hard=WORDS.filter(w=>isHard(w.word)),d=S.day,ok=S.st.some(s=>s[0]===d.d);
+  V.innerHTML=`<h1 class="title">家長檢視</h1>
+  <section class="sheet"><span class="tape"></span>
+    <div class="stat"><span>已學字數</span><b>${Object.keys(S.w).length}／${WORDS.length}</b></div>
+    <div class="stat"><span>今日完成</span><b>${ok?'已完成':d.done?'進行中':'還沒開始'}</b></div>
+    <div class="stat"><span>今天認識的新字</span><b>${d.new} 個</b></div>
+    <div class="stat"><span>今天翻過的卡片</span><b>${d.cards} 張</b></div></section>
+  <section class="sheet"><span class="tape"></span><h2 style="font-size:19px;font-weight:400">難字清單</h2><p class="sub">連續 3 次忘記會列入，連續 2 次記住就移除。</p>
+    ${hard.length?hard.map(w=>`<div class="stat"><span class="en">${w.word}</span><b>${w.zh}</b></div>`).join(''):'<p style="padding-top:10px">目前沒有難字。</p>'}</section>
+  <section class="sheet"><span class="tape"></span><h2 style="font-size:19px;font-weight:400">存檔碼</h2><p class="sub">換手機或清除瀏覽器資料前，先複製存檔碼，貼到備忘錄保存。</p>
+    <textarea id="out" readonly aria-label="目前的存檔碼"></textarea><button class="btn" data-act="copy">複製存檔碼</button><p class="msg" id="cm" role="status"></p>
+    <textarea id="inp" placeholder="把存檔碼貼在這裡" aria-label="貼上存檔碼" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="btn light" data-act="check">讀取存檔碼</button><p class="msg" id="im" role="status"></p><button class="btn" data-act="restore" id="rs" hidden>用這份進度取代目前進度</button></section>`;
+  $('#out').value=encode();
+  $('#inp').addEventListener('input',()=>{incoming=null;$('#rs').hidden=true;$('#im').textContent=''});
+}
+
+/* ================= 存檔碼 ================= */
+const sum=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+const encode=()=>{const b=btoa(JSON.stringify(S));return 'MOCHI1.'+sum(b)+'.'+b};
+function decode(t){const m=/^MOCHI1\.([0-9a-z]+)\.([A-Za-z0-9+/=]+)$/.exec(t.replace(/\s+/g,''));if(!m||sum(m[2])!==m[1])return null;try{return clean(JSON.parse(atob(m[2])))}catch(e){return null}}
+let incoming=null;
+async function copy(){const o=$('#out');let ok=false;try{await navigator.clipboard.writeText(o.value);ok=true}catch(e){o.focus();o.setSelectionRange(0,o.value.length);try{ok=document.execCommand('copy')}catch(_){}}
+  $('#cm').textContent=ok?'已複製！貼到備忘錄存起來吧。':'沒辦法自動複製，請長按上面的文字，選「全選」再「拷貝」。'}
+function check(){incoming=decode($('#inp').value);$('#rs').hidden=!incoming;
+  $('#im').textContent=incoming?`這份進度：已學 ${Object.keys(incoming.w).length} 個字、${incoming.st.length} 朵小花。取代後，現在的進度會被蓋掉。`:'存檔碼不完整或格式不對，請重新複製整段再貼一次。'}
+function restore(){if(!incoming)return;S=incoming;incoming=null;save();parent();$('#im').textContent=saveFailed?'進度已讀取，但瀏覽器不允許儲存，請關閉無痕模式。':'進度已經還原了！'}
+
+/* ================= 事件 ================= */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b){if(e.target.closest('.polaroid:not(.flip)'))flip();return}
+  const x=b.dataset;
+  if(b.id==='quit'){if(!busy){closePlay();go('home')}}
+  else if(x.go)go(x.go);
+  else if(x.say){if(!busy&&cur)speak(x.say==='ex'?cur.w.example_en:cur.w.word)}
+  else if(x.w)speak(x.w);
+  else if(x.rate)rate(+x.rate);
+  else if(x.act==='start')openPlay();
+  else if(x.act==='more'){ensureDay();if(!S.day.q.length)addNew();save();openPlay()}
+  else if(x.act==='meet')doMeet();
+  else if(x.act==='flip')flip();
+  else if(x.act==='copy')copy();
+  else if(x.act==='check')check();
+  else if(x.act==='restore')restore();
+});
+/* 從背景回來：停掉卡住的語音；不在刷卡時順便檢查是否換日 */
+document.addEventListener('visibilitychange',()=>{if(document.hidden){synth&&synth.cancel()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
+load();go('home');
+</script>
+</body>
+</html>
