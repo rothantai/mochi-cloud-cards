@@ -549,5 +549,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){synth&&synth.cancel()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
 load();go('home');
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 </body>
 </html>
