@@ -82,7 +82,8 @@ h1,h2,p{margin:0}
 .photo .emo{font-size:clamp(52px,11vh,86px);line-height:1.15}
 .word{font-size:38px;line-height:1.15;color:var(--td);overflow-wrap:anywhere}
 .word.long{font-size:29px}
-.zh{font-size:24px}
+.zh{font-size:24px;line-height:1.35}
+.kk{font:16px/1.4 "Lucida Sans Unicode","Helvetica Neue",Arial,sans-serif;color:var(--soft)}
 .cap{flex:none;padding:12px 4px 0;text-align:center;min-height:84px;display:flex;flex-direction:column;justify-content:center}
 .cap .en{font-size:20px;line-height:1.35}
 .cap .ezh{color:var(--soft);font-size:16px}
@@ -180,125 +181,125 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 </div>
 <script>
 'use strict';
-/* ================= 字表：date | word | zh | emoji | example_en | example_zh =================
+/* ================= 字表：date | word | zh | emoji | example_en | example_zh | 詞性 | KK 音標 =================
    新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
 const WORDS=`
-2026-12-01|train|訓練|🐕|I train my dog every day.|我每天訓練我的狗。
-2026-12-01|command|命令|📣|My dog knows this command.|我的狗聽得懂這個命令。
-2026-12-01|stay|待著|🐾|Stay here with me.|跟我一起待在這裡。
-2026-12-01|treat|零食|🦴|My dog wants a treat.|我的狗想要一份零食。
-2026-12-01|praise|讚美|👏|Good dogs love praise.|乖狗狗喜歡被讚美。
-2026-12-02|trick|把戲|🎩|My cat can do a trick.|我的貓會表演一個把戲。
-2026-12-02|energy|精力|⚡|I have no energy today.|我今天沒有精力。
-2026-12-02|sound|聽起來|👂|You sound happy today.|你今天聽起來很開心。
-2026-12-02|besides|除了…之外|➕|Who is here besides you?|除了你之外，還有誰在這裡？
-2026-12-02|reward|獎賞|🏅|This cake is your reward.|這個蛋糕是你的獎賞。
-2026-12-03|Christmas|聖誕節|🎄|Christmas is in December.|聖誕節在十二月。
-2026-12-03|look forward to|期待|🤩|I look forward to summer.|我很期待夏天。
-2026-12-03|century|世紀|🏛️|This house is a century old.|這間房子有一個世紀那麼老了。
-2026-12-03|poor|貧窮的|🪙|The poor man has no money.|那個貧窮的人沒有錢。
-2026-12-03|window|窗戶|🪟|Please open the window.|請打開窗戶。
-2026-12-04|grow up|長大|🌱|I want to grow up fast.|我想要快點長大。
-2026-12-04|story|故事|📚|Dad told me a funny story.|爸爸跟我說了一個好笑的故事。
-2026-12-04|coin|硬幣|🪙|I found a coin today.|我今天撿到一枚硬幣。
-2026-12-04|kindness|仁慈|💗|Thank you for your kindness.|謝謝你的仁慈。
-2026-12-04|tradition|傳統|🏮|This dinner is a family tradition.|這頓晚餐是我們家的傳統。
-2026-12-07|warm|溫暖的|🔥|My bed is so warm.|我的床好溫暖。
-2026-12-07|coat|大衣|🧥|Wear your coat. It's cold!|穿上你的大衣，外面很冷！
-2026-12-07|glove|手套|🧤|I lost one glove.|我弄丟了一隻手套。
-2026-12-07|boot|靴子|👢|There is water in my boot.|我的靴子裡有水。
-2026-12-07|closet|衣櫃|🚪|My clothes are in the closet.|我的衣服在衣櫃裡。
-2026-12-08|sweater|毛衣|🧶|Grandma made me this sweater.|奶奶幫我織了這件毛衣。
-2026-12-08|size|尺寸|📏|What size are your shoes?|你的鞋子是什麼尺寸？
-2026-12-08|expensive|昂貴的|💎|That phone is too expensive.|那支手機太昂貴了。
-2026-12-08|sock|襪子|🧦|My sock has a hole.|我的襪子破了一個洞。
-2026-12-08|pants|褲子|👖|These pants are too long.|這件褲子太長了。
-2026-12-09|quietly|安靜地|🤫|The cat walks quietly.|那隻貓安靜地走路。
-2026-12-09|top|最佳的|🔝|She is a top student.|她是最頂尖的學生。
-2026-12-09|reply|回答|↩️|Please reply to my question.|請回答我的問題。
-2026-12-09|upset|難過的|😢|Why are you so upset?|你為什麼這麼難過？
-2026-12-09|toward|朝向|➡️|The dog ran toward me.|那隻狗朝著我跑過來。
-2026-12-10|history|歷史|📜|I like history class.|我喜歡歷史課。
-2026-12-10|science|科學|🔬|We have science class today.|我們今天有科學課。
-2026-12-10|object|物品|📦|What is that red object?|那個紅色的物品是什麼？
-2026-12-10|past|過去|⏳|Grandpa talks about the past.|爺爺會聊起過去的事。
-2026-12-10|child|小孩|🧒|The child is playing outside.|那個小孩正在外面玩。
-2026-12-11|instant|速食的|🍜|I eat instant noodles at night.|我晚上會吃速食麵。
-2026-12-11|passenger|乘客|🧳|The bus has only one passenger.|公車上只有一位乘客。
-2026-12-11|strange|奇怪的|👽|I heard a strange noise.|我聽到一個奇怪的聲音。
-2026-12-11|toilet|廁所|🚽|Where is the toilet?|廁所在哪裡？
-2026-12-11|hair|頭髮|💇|My sister has long hair.|我姊姊有一頭長頭髮。
-2026-12-14|put on|穿戴|👒|Put on your hat.|戴上你的帽子。
-2026-12-14|another|另一個|🍪|Can I have another cookie?|我可以再吃一塊餅乾嗎？
-2026-12-14|pair|一雙|👟|I need a pair of shoes.|我需要一雙鞋子。
-2026-12-14|step|踏出|👣|Step out of the car.|踏出車子吧。
-2026-12-14|go to the bathroom|上廁所|🚻|I need to go to the bathroom.|我需要去上廁所。
-2026-12-15|nature|大自然|🌳|I love walking in nature.|我喜歡在大自然裡散步。
-2026-12-15|form|形成|☁️|Clouds form in the sky.|雲在天空中形成。
-2026-12-15|underground|地下的|🕳️|There is an underground river here.|這裡有一條地下河流。
-2026-12-15|surface|表面|🌊|A leaf is on the water's surface.|水的表面有一片葉子。
-2026-12-15|relax|放鬆|🛀|I relax at home on Sundays.|我星期天在家放鬆。
-2026-12-16|trip|旅行|🗺️|We had a fun trip.|我們有一趟好玩的旅行。
-2026-12-16|pool|水池|🏊|The kids swim in the pool.|孩子們在水池裡游泳。
-2026-12-16|temperature|溫度|🌡️|What is the temperature today?|今天的溫度是幾度？
-2026-12-16|problem|問題|❓|This math problem is hard.|這個數學問題很難。
-2026-12-16|pain|疼痛|🤕|I have a pain in my leg.|我的腿有點疼痛。
-2026-12-17|wonderful|極好的|🌈|We had a wonderful day.|我們度過了極好的一天。
-2026-12-17|ice-skate|滑冰|⛸️|Can you ice-skate?|你會滑冰嗎？
-2026-12-17|bright|明亮的|☀️|The sun is bright today.|今天的太陽很明亮。
-2026-12-17|light|燈光|💡|Please turn off the light.|請關掉燈光。
-2026-12-17|chocolate|巧克力|🍫|I love hot chocolate.|我最愛熱巧克力。
-2026-12-18|sparkle|閃耀|✨|The stars sparkle at night.|星星在夜晚閃耀。
-2026-12-18|tunnel|隧道|🚇|The train is in the tunnel.|火車在隧道裡。
-2026-12-18|transform|變換|🦋|Snow can transform a city.|雪可以讓城市變換模樣。
-2026-12-18|church|教堂|⛪|They sing at church on Sunday.|他們星期天在教堂唱歌。
-2026-12-18|magical|魔幻的|🪄|The snow looks magical.|這場雪看起來很魔幻。
-2026-12-21|chat|聊天|💬|I chat with my friends online.|我在網路上和朋友聊天。
-2026-12-21|message|訊息|💌|I got a message from Mom.|我收到媽媽的訊息。
-2026-12-21|right away|馬上|🏃|Please come home right away.|請馬上回家。
-2026-12-21|while|片刻|🪑|Sit down for a while.|坐下來休息片刻。
-2026-12-21|gym|健身房|🏋️|Dad goes to the gym.|爸爸會去健身房。
-2026-12-22|fancy|華麗的|👗|She has a fancy dress.|她有一件華麗的洋裝。
-2026-12-22|agree|同意|🤝|I agree with you.|我同意你的看法。
-2026-12-22|decide|決定|🤔|I can't decide what to eat.|我沒辦法決定要吃什麼。
-2026-12-22|in person|親自|🙋|I met the singer in person.|我親自見到了那位歌手。
-2026-12-22|interview|面試|💼|My brother has an interview today.|我哥哥今天有一場面試。
-2026-12-23|culture|文化|🎎|I like Japanese culture.|我喜歡日本文化。
-2026-12-23|present|禮物|🎁|This present is for you.|這個禮物是給你的。
-2026-12-23|major|主要的|🏙️|Taipei is a major city.|台北是一座主要城市。
-2026-12-23|wedding|婚禮|💒|My aunt's wedding is today.|我阿姨的婚禮在今天。
-2026-12-23|useful|有用的|🧰|This book is very useful.|這本書非常有用。
-2026-12-24|miss|想念|🥺|I miss my old school.|我想念以前的學校。
-2026-12-24|hike|健行|🥾|We hike every weekend.|我們每個週末都去健行。
-2026-12-24|welcome|不客氣|😊|You're welcome, my friend!|不客氣，我的朋友！
-2026-12-24|tricky|棘手的|🧩|This question is tricky.|這個題目很棘手。
-2026-12-24|death|死亡|🥀|The dog's death made us sad.|那隻狗的死亡讓我們很難過。
-2026-12-25|fresh|新鮮的|🍎|These apples are fresh.|這些蘋果很新鮮。
-2026-12-25|photo|照片|📷|Let's take a photo.|我們來拍一張照片吧。
-2026-12-25|farmer|農夫|🧑‍🌾|The farmer has ten cows.|那位農夫有十頭牛。
-2026-12-25|visitor|遊客|🎒|He is a visitor from Japan.|他是來自日本的遊客。
-2026-12-25|soil|土壤|🪴|Plants grow in soil.|植物長在土壤裡。
-2026-12-28|healthy|健康的|🥗|Fruit is healthy food.|水果是健康的食物。
-2026-12-28|book club|讀書俱樂部|📖|Our book club meets on Friday.|我們的讀書俱樂部星期五聚會。
-2026-12-28|budget|預算|🧮|My budget is small this month.|我這個月的預算很少。
-2026-12-28|dollar|元|💵|This pen is one dollar.|這支筆一元。
-2026-12-28|schedule|計畫表|🗓️|My schedule is full today.|我今天的計畫表排滿了。
-2026-12-29|mitten|連指手套|❄️|The baby lost a mitten.|寶寶弄丟了一隻連指手套。
-2026-12-29|pocket|口袋|🔑|My keys are in my pocket.|我的鑰匙在口袋裡。
-2026-12-29|frog|青蛙|🐸|The frog is green.|那隻青蛙是綠色的。
-2026-12-29|rabbit|兔子|🐰|The rabbit likes carrots.|那隻兔子喜歡紅蘿蔔。
-2026-12-29|hop|跳躍|🦘|I can hop on one foot.|我可以單腳跳躍。
-2026-12-30|crowded|擁擠的|🚌|The bus is so crowded.|公車好擁擠。
-2026-12-30|wolf|狼|🐺|The wolf lives in the forest.|那隻狼住在森林裡。
-2026-12-30|bear|熊|🐻|The bear is sleeping.|那隻熊正在睡覺。
-2026-12-30|tiny|極小的|🐜|Look at that tiny bug!|看那隻極小的蟲子！
-2026-12-30|sneeze|打噴嚏|🤧|Cats make me sneeze.|貓會讓我打噴嚏。
-2026-12-31|time flies|光陰似箭|⏰|Time flies when we play.|我們玩的時候，光陰似箭。
-2026-12-31|in the blink of an eye|一眨眼|😉|He left in the blink of an eye.|他一眨眼就離開了。
-2026-12-31|before you know it|在你察覺之前|🍃|Summer will come before you know it.|在你察覺之前，夏天就來了。
-2026-12-31|from time to time|有時|🔁|I cook from time to time.|我有時會煮飯。
-2026-12-31|make time|挪出時間|🕰️|Please make time for breakfast.|請挪出時間吃早餐。
-`.trim().split('\n').map(l=>{const [date,word,zh,emoji,example_en,example_zh]=l.split('|');return {word,zh,emoji,example_en,example_zh,date}});
+2026-12-01|train|訓練|🐕|I train my dog every day.|我每天訓練我的狗。|v|tren
+2026-12-01|command|命令；指示|📣|My dog knows this command.|我的狗聽得懂這個命令。|n|kəˋmænd
+2026-12-01|stay|待著不動；留下|🐾|Stay here with me.|跟我一起待在這裡。|v|ste
+2026-12-01|treat|零食；點心|🦴|My dog wants a treat.|我的狗想要一份零食。|n|trit
+2026-12-01|praise|讚美|👏|Good dogs love praise.|乖狗狗喜歡被讚美。|n|prez
+2026-12-02|trick|把戲；技巧|🎩|My cat can do a trick.|我的貓會表演一個把戲。|n|trɪk
+2026-12-02|energy|精力；能量|⚡|I have no energy today.|我今天沒有精力。|n|ˋɛnɚdʒi
+2026-12-02|sound|聽起來；似乎|👂|Your ideas sound fun!|你的點子聽起來很好玩！|v|saʊnd
+2026-12-02|besides|除了…之外|➕|Who is here besides you?|除了你之外，還有誰在這裡？|prep|bɪˋsaɪdz
+2026-12-02|reward|獎賞|🏅|This cake is your reward.|這個蛋糕是你的獎賞。|n|rɪˋwɔrd
+2026-12-03|Christmas|聖誕節|🎄|Christmas is in December.|聖誕節在十二月。|n|ˋkrɪsməs
+2026-12-03|look forward to|期待|🤩|I look forward to summer.|我很期待夏天。|片語|lʊk ˋfɔrwɚd tu
+2026-12-03|century|世紀；一百年|🏛️|This house is a century old.|這間房子有一個世紀那麼老了。|n|ˋsɛntʃəri
+2026-12-03|poor|貧窮的|🪙|They help poor families.|他們幫助貧窮的家庭。|adj|pʊr
+2026-12-03|window|窗戶|🪟|Please open the window.|請打開窗戶。|n|ˋwɪndo
+2026-12-04|grow up|長大；成長|🌱|I'll be a vet when I grow up.|我長大後要當獸醫。|片語|gro ʌp
+2026-12-04|story|故事|📚|Dad told me a funny story.|爸爸跟我說了一個好笑的故事。|n|ˋstɔri
+2026-12-04|coin|硬幣|🪙|I found a coin today.|我今天撿到一枚硬幣。|n|kɔɪn
+2026-12-04|kindness|好意；仁慈|💗|Her kindness made me smile.|她的好意讓我微笑了。|n|ˋkaɪndnɪs
+2026-12-04|tradition|傳統|🏮|This dinner is a family tradition.|這頓晚餐是我們家的傳統。|n|trəˋdɪʃən
+2026-12-07|warm|溫暖的；保暖的|🔥|My bed is so warm.|我的床好溫暖。|adj|wɔrm
+2026-12-07|coat|大衣；外套|🧥|My new coat has big pockets.|我的新大衣有大口袋。|n|kot
+2026-12-07|glove|手套|🧤|I lost one glove.|我弄丟了一隻手套。|n|glʌv
+2026-12-07|boot|靴子|👢|There is water in my boot.|我的靴子裡有水。|n|but
+2026-12-07|closet|衣櫃|🚪|My clothes are in the closet.|我的衣服在衣櫃裡。|n|ˋklɑzɪt
+2026-12-08|sweater|毛衣|🧶|Grandma made me this sweater.|奶奶幫我織了這件毛衣。|n|ˋswɛtɚ
+2026-12-08|size|尺寸|📏|What size are your shoes?|你的鞋子是什麼尺寸？|n|saɪz
+2026-12-08|expensive|昂貴的|💎|Strawberries are expensive in summer.|草莓在夏天很昂貴。|adj|ɪkˋspɛnsɪv
+2026-12-08|sock|襪子|🧦|My sock has a hole.|我的襪子破了一個洞。|n|sɑk
+2026-12-08|pants|褲子|👖|These pants are too long.|這件褲子太長了。|n|pænts
+2026-12-09|quietly|安靜地；輕聲地|🤫|Please close the door quietly.|請輕聲地關門。|adv|ˋkwaɪɪtli
+2026-12-09|top|最佳的；最好的|🔝|We stayed at a top hotel.|我們住在一間最好的飯店。|adj|tɑp
+2026-12-09|reply|回答|↩️|She didn't reply to my message.|她沒有回答我的訊息。|v|rɪˋplaɪ
+2026-12-09|upset|難過的；沮喪的|😢|Why are you so upset?|你為什麼這麼難過？|adj|ˋʌpˏsɛt
+2026-12-09|toward|朝；向|➡️|Turn toward the camera, please.|請轉向鏡頭。|prep|tɔrd
+2026-12-10|history|歷史|📜|I like history class.|我喜歡歷史課。|n|ˋhɪstəri
+2026-12-10|science|科學|🔬|We have science class today.|我們今天有科學課。|n|ˋsaɪəns
+2026-12-10|object|物品；物體|📦|There is an object in the box.|盒子裡有一個物品。|n|ˋɑbdʒɪkt
+2026-12-10|past|過去；過去的事|⏳|In the past, phones were big.|過去的電話很大。|n|pæst
+2026-12-10|child|小孩；兒童|🧒|The child lost her teddy bear.|那個小孩弄丟了她的泰迪熊。|n|tʃaɪld
+2026-12-11|instant|速食的；即溶的|🍜|I eat instant noodles at night.|我晚上會吃速食麵。|adj|ˋɪnstənt
+2026-12-11|passenger|乘客|🧳|The bus has only one passenger.|公車上只有一位乘客。|n|ˋpæsəndʒɚ
+2026-12-11|strange|奇怪的|👽|I heard a strange noise.|我聽到一個奇怪的聲音。|adj|strendʒ
+2026-12-11|toilet|馬桶；廁所|🚽|Where is the toilet?|廁所在哪裡？|n|ˋtɔɪlɪt
+2026-12-11|hair|頭髮；毛髮|💇|I wash my hair every night.|我每天晚上洗頭髮。|n|hɛr
+2026-12-14|put on|穿上；戴上|👒|Put on your hat.|戴上你的帽子。|片語|pʊt ɑn
+2026-12-14|another|再一個的；另一個|🍪|I want another glass of milk.|我想要再一杯牛奶。|adj|əˋnʌðɚ
+2026-12-14|pair|一對；一雙|👟|I need a pair of shoes.|我需要一雙鞋子。|n|pɛr
+2026-12-14|step|踏出；邁步|👣|Step out of the car.|踏出車子吧。|v|stɛp
+2026-12-14|go to the bathroom|上廁所|🚻|Can I go to the bathroom, please?|請問我可以去上廁所嗎？|片語|go tu ðə ˋbæθˏrum
+2026-12-15|nature|大自然|🌳|I love walking in nature.|我喜歡在大自然裡散步。|n|ˋnetʃɚ
+2026-12-15|form|形成|☁️|Clouds form in the sky.|雲在天空中形成。|v|fɔrm
+2026-12-15|underground|地下的|🕳️|There is an underground river here.|這裡有一條地下河流。|adj|ˋʌndɚˏgraʊnd
+2026-12-15|surface|表面|🌊|A leaf is on the water's surface.|水的表面有一片葉子。|n|ˋsɝfəs
+2026-12-15|relax|放鬆|🛀|I relax at home on Sundays.|我星期天在家放鬆。|v|rɪˋlæks
+2026-12-16|trip|旅行|🗺️|We had a fun trip.|我們有一趟好玩的旅行。|n|trɪp
+2026-12-16|pool|水池；游泳池|🏊|The pool is closed today.|游泳池今天沒有開。|n|pul
+2026-12-16|temperature|溫度|🌡️|What is the temperature today?|今天的溫度是幾度？|n|ˋtɛmpɚəˏtʃɚ
+2026-12-16|problem|問題|❓|This math problem is hard.|這個數學問題很難。|n|ˋprɑbləm
+2026-12-16|pain|疼痛|🤕|The pain is gone now.|疼痛現在消失了。|n|pen
+2026-12-17|wonderful|極好的；令人驚嘆的|🌈|We had a wonderful day.|我們度過了極好的一天。|adj|ˋwʌndɚfəl
+2026-12-17|ice-skate|滑冰|⛸️|Can you ice-skate?|你會滑冰嗎？|v|ˋaɪsˏsket
+2026-12-17|bright|明亮的|☀️|My desk lamp is very bright.|我的檯燈非常明亮。|adj|braɪt
+2026-12-17|light|燈；燈光|💡|Please turn off the light.|請關掉燈光。|n|laɪt
+2026-12-17|chocolate|巧克力|🍫|I love hot chocolate.|我最愛熱巧克力。|n|ˋtʃɔkəlɪt
+2026-12-18|sparkle|閃耀；閃爍|✨|The stars sparkle at night.|星星在夜晚閃耀。|v|ˋspɑrkəl
+2026-12-18|tunnel|隧道；地道|🚇|The train is in the tunnel.|火車在隧道裡。|n|ˋtʌnəl
+2026-12-18|transform|徹底改變；變換|🦋|Snow can transform a city.|雪可以讓城市變換模樣。|v|trænsˋfɔrm
+2026-12-18|church|教堂；教會|⛪|They sing at church on Sunday.|他們星期天在教堂唱歌。|n|tʃɝtʃ
+2026-12-18|magical|魔幻的；奇妙的|🪄|It was a magical winter night.|那是一個魔幻的冬夜。|adj|ˋmædʒɪkəl
+2026-12-21|chat|聊天|💬|I chat with my friends online.|我在網路上和朋友聊天。|v|tʃæt
+2026-12-21|message|訊息|💌|I got a message from Mom.|我收到媽媽的訊息。|n|ˋmɛsɪdʒ
+2026-12-21|right away|馬上；立即|🏃|Please come home right away.|請馬上回家。|片語|raɪt əˋwe
+2026-12-21|while|片刻；一段時間|🪑|Sit down for a while.|坐下來休息片刻。|n|waɪl
+2026-12-21|gym|健身房|🏋️|The gym opens at six.|健身房六點開門。|n|dʒɪm
+2026-12-22|fancy|華麗的；別緻的|👗|She has a fancy dress.|她有一件華麗的洋裝。|adj|ˋfænsi
+2026-12-22|agree|同意；贊同|🤝|I agree with you.|我同意你的看法。|v|əˋgri
+2026-12-22|decide|決定|🤔|I can't decide what to eat.|我沒辦法決定要吃什麼。|v|dɪˋsaɪd
+2026-12-22|in person|親自；當面|🙋|I met the singer in person.|我親自見到了那位歌手。|片語|ɪn ˋpɝsən
+2026-12-22|interview|採訪；面試|💼|My brother has an interview today.|我哥哥今天有一場面試。|n|ˋɪntɚˏvju
+2026-12-23|culture|文化|🎎|I like Japanese culture.|我喜歡日本文化。|n|ˋkʌltʃɚ
+2026-12-23|present|禮物|🎁|This present is for you.|這個禮物是給你的。|n|ˋprɛzənt
+2026-12-23|major|主要的；重大的|🏙️|Taipei is a major city.|台北是一座主要城市。|adj|ˋmedʒɚ
+2026-12-23|wedding|婚禮|💒|My aunt's wedding is today.|我阿姨的婚禮在今天。|n|ˋwɛdɪŋ
+2026-12-23|useful|有用的；實用的|🧰|English is useful when we travel.|我們旅行時，英文很有用。|adj|ˋjusfəl
+2026-12-24|miss|想念|🥺|I miss my old school.|我想念以前的學校。|v|mɪs
+2026-12-24|hike|健行；徒步旅行|🥾|We went on a long hike.|我們去了一趟很長的健行。|n|haɪk
+2026-12-24|welcome|（回應道謝）不客氣|😊|You're welcome, my friend!|不客氣，我的朋友！|adj|ˋwɛlkəm
+2026-12-24|tricky|困難的；棘手的|🧩|This question is tricky.|這個題目很棘手。|adj|ˋtrɪki
+2026-12-24|death|死亡|🥀|The king's death is a mystery.|國王的死亡是一個謎。|n|dɛθ
+2026-12-25|fresh|新鮮的；清新的|🍎|These apples are fresh.|這些蘋果很新鮮。|adj|frɛʃ
+2026-12-25|photo|照片|📷|Let's take a photo.|我們來拍一張照片吧。|n|ˋfoto
+2026-12-25|farmer|農夫；農場主人|🧑‍🌾|The farmer has ten cows.|那位農夫有十頭牛。|n|ˋfɑrmɚ
+2026-12-25|visitor|遊客；參觀者|🎒|He is a visitor from Japan.|他是來自日本的遊客。|n|ˋvɪzɪtɚ
+2026-12-25|soil|土壤|🪴|Plants grow in soil.|植物長在土壤裡。|n|sɔɪl
+2026-12-28|healthy|健康的；強壯的|🥗|Fruit is healthy food.|水果是健康的食物。|adj|ˋhɛlθi
+2026-12-28|book club|讀書俱樂部|📖|Our book club meets on Friday.|我們的讀書俱樂部星期五聚會。|n|bʊk klʌb
+2026-12-28|budget|預算|🧮|My budget is small this month.|我這個月的預算很少。|n|ˋbʌdʒɪt
+2026-12-28|dollar|元（美國等國的貨幣）|💵|This pen is one dollar.|這支筆一元。|n|ˋdɑlɚ
+2026-12-28|schedule|計畫表；時程|🗓️|My schedule is full today.|我今天的計畫表排滿了。|n|ˋskɛdʒul
+2026-12-29|mitten|連指手套|❄️|The baby lost a mitten.|寶寶弄丟了一隻連指手套。|n|ˋmɪtn
+2026-12-29|pocket|口袋|🔑|My keys are in my pocket.|我的鑰匙在口袋裡。|n|ˋpɑkɪt
+2026-12-29|frog|青蛙|🐸|The frog is green.|那隻青蛙是綠色的。|n|frɑg
+2026-12-29|rabbit|兔子|🐰|The rabbit likes carrots.|那隻兔子喜歡紅蘿蔔。|n|ˋræbɪt
+2026-12-29|hop|（小動物）齊足跳|🦘|The frog can hop very far.|那隻青蛙可以跳得很遠。|v|hɑp
+2026-12-30|crowded|擁擠的|🚌|The night market gets crowded.|夜市變得好擁擠。|adj|ˋkraʊdɪd
+2026-12-30|wolf|狼|🐺|The wolf lives in the forest.|那隻狼住在森林裡。|n|wʊlf
+2026-12-30|bear|熊|🐻|The bear is sleeping.|那隻熊正在睡覺。|n|bɛr
+2026-12-30|tiny|極小的|🐜|Look at that tiny bug!|看那隻極小的蟲子！|adj|ˋtaɪni
+2026-12-30|sneeze|打噴嚏|🤧|I sneeze when I smell pepper.|我聞到胡椒就會打噴嚏。|v|sniz
+2026-12-31|time flies|光陰似箭|⏰|Time flies when we play.|我們玩的時候，光陰似箭。|片語|taɪm flaɪz
+2026-12-31|in the blink of an eye|一瞬間；一眨眼|😉|Summer ended in the blink of an eye.|夏天一眨眼就結束了。|片語|ɪn ðə blɪŋk əv ən aɪ
+2026-12-31|before you know it|在你察覺之前|🍃|Summer will come before you know it.|在你察覺之前，夏天就來了。|片語|bɪˋfɔr jʊ no ɪt
+2026-12-31|from time to time|偶爾；有時|🔁|I cook from time to time.|我有時會煮飯。|片語|frʌm taɪm tə taɪm
+2026-12-31|make time|挪出時間|🕰️|Please make time for breakfast.|請挪出時間吃早餐。|片語|mek taɪm
+`.trim().split('\n').map(l=>{const [date,word,zh,emoji,example_en,example_zh,pos,kk]=l.split('|');return {word,zh,emoji,example_en,example_zh,date,pos,kk}});
 const BY=Object.fromEntries(WORDS.map(w=>[w.word,w]));
 const GROUPS=[...new Set(WORDS.map(w=>w.date))];
 const STICKERS=['☁️','🧸','🍓','🌙','🐥','🍡','🎀','🍄','🐳','🍰','⭐','🌷','🐑','🍩','🪁','🦔','🍑','🎈','🐧','🍮','🌻','🐿️','🧁','🦢'];
@@ -408,6 +409,7 @@ function theme(el,date){const h=(GROUPS.indexOf(date)*67+195)%360;el.style.setPr
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const around=(w,fn)=>w.example_en.replace(new RegExp('(^|[^A-Za-z])('+esc(w.word)+')(?![A-Za-z])','i'),(_,pre,m)=>pre+fn(m));
 const big=w=>`<div class="word en${w.word.length>11?' long':''}">${w.word}</div>`;
+const ipa=w=>`<div class="kk">${/^[a-z]/.test(w.pos)?w.pos+'.':w.pos} [${w.kk}]</div>`;
 const full=w=>`<div class="cap"><div class="en">${around(w,m=>`<mark>${m}</mark>`)}</div><div class="ezh">${w.example_zh}</div></div>`;
 const listen='<div class="mini"><button data-say="word">再聽一次</button><button data-say="ex">聽例句</button></div>';
 
@@ -424,11 +426,11 @@ function next(){
   theme($('#play'),w.date);
   const tape='<span class="tape"></span>';
   const el=document.createElement('div');el.className='polaroid';el.dataset.type=type;
-  if(type==='M')el.innerHTML=`<div class="face">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+  if(type==='M')el.innerHTML=`<div class="face">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   else if(type==='L')el.innerHTML=`<div class="face front">${tape}<div class="photo"><button class="say" data-say="word" aria-label="播放發音">${SPEAKER}</button></div><div class="cap">聽聽看，是什麼意思呢？</div></div>
-    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   else el.innerHTML=`<div class="face front">${tape}<div class="photo">${big(w)}</div><div class="cap"><div class="en">${around(w,()=>'<span class="gap"></span>')}</div></div></div>
-    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+    <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   $('#stage').replaceChildren(el);
   $('#acts').innerHTML=type==='M'?'<button class="btn" data-act="meet">認識了</button>':'<button class="btn" data-act="flip">翻面</button>';
   if(type!=='R')speak(w.word);
