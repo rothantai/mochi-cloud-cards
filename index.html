@@ -88,7 +88,11 @@ h1,h2,p{margin:0}
 .cap .en{font-size:20px;line-height:1.35}
 .cap .ezh{color:var(--soft);font-size:16px}
 .cap mark{background:linear-gradient(transparent 58%,var(--t) 58%);color:inherit}
-.gap{display:inline-block;min-width:74px;border-bottom:3px dashed var(--td);height:1em;vertical-align:-2px}
+.photo.rd{flex:0 1 36%;min-height:96px}
+.cap.rd{flex:1;min-height:0;padding:14px 6px 2px;gap:14px}
+.cap.rd .en{font-size:clamp(22px,6.6vw,28px);line-height:1.42;overflow-wrap:anywhere}
+.cap.rd mark{color:var(--td);padding:0 2px}
+.cap .hint{color:var(--soft);font-size:16px;line-height:1.4}
 .say{width:138px;height:138px;border-radius:50%;background:var(--td);color:#fff;display:grid;place-items:center;box-shadow:0 6px 0 rgba(75,64,54,.18)}
 .say svg{width:62px;height:62px}
 .say:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(75,64,54,.18)}
@@ -172,7 +176,7 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 @keyframes yarn{from{transform:translateX(0)}to{transform:translateX(-22px) rotate(-150deg)}}
 
 /* 矮一點的手機（iPhone SE） */
-@media (max-height:700px){.perch{height:56px}.perch .cat{width:84px}.acts{padding-top:12px;min-height:88px}.rate button{min-height:66px}.say{width:112px;height:112px}.cap{min-height:70px;padding-top:8px}.photo{gap:2px;padding:8px}.photo .emo{font-size:46px}.word{font-size:32px}.opts{gap:8px}.opts button{min-height:56px;font-size:16px}}
+@media (max-height:700px){.perch{height:56px}.perch .cat{width:84px}.acts{padding-top:12px;min-height:88px}.rate button{min-height:66px}.say{width:112px;height:112px}.cap{min-height:70px;padding-top:8px}.photo{gap:2px;padding:8px}.photo .emo{font-size:46px}.word{font-size:32px}.cap.rd{gap:8px;padding-top:10px}.cap.rd .en{font-size:clamp(20px,6vw,24px)}.opts{gap:8px}.opts button{min-height:56px;font-size:16px}}
 @media (prefers-reduced-motion:reduce){*,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -577,6 +581,7 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const around=(w,fn)=>w.example_en.replace(new RegExp('(^|[^A-Za-z])('+esc(w.word)+')(?![A-Za-z])','i'),(_,pre,m)=>pre+fn(m));
 const big=w=>`<div class="word en${w.word.length>11?' long':''}">${w.word}</div>`;
 const ipa=w=>`<div class="kk">${/^[a-z]/.test(w.pos)?w.pos+'.':w.pos} [${w.kk}]</div>`;
+const markEx=w=>{const r=around(w,m=>`<mark>${m}</mark>`);if(r!==w.example_en||/\s/.test(w.word))return r;const s=w.word.replace(/[ey]$/i,'');return s.length<3?r:w.example_en.replace(new RegExp('(^|[^A-Za-z])('+esc(s)+'[A-Za-z]*)','i'),(_,pre,m)=>pre+`<mark>${m}</mark>`)};
 const full=w=>`<div class="cap"><div class="en">${around(w,m=>`<mark>${m}</mark>`)}</div><div class="ezh">${w.example_zh}</div></div>`;
 const listen='<div class="mini"><button data-say="word">再聽一次</button><button data-say="ex">聽例句</button></div>';
 
@@ -596,7 +601,7 @@ function next(){
   if(type==='M')el.innerHTML=`<div class="face">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   else if(type==='L')el.innerHTML=`<div class="face front">${tape}<div class="photo"><button class="say" data-say="word" aria-label="播放發音">${SPEAKER}</button></div><div class="cap">聽聽看，是什麼意思呢？</div></div>
     <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
-  else el.innerHTML=`<div class="face front">${tape}<div class="photo">${big(w)}</div><div class="cap"><div class="en">${around(w,()=>'<span class="gap"></span>')}</div></div></div>
+  else el.innerHTML=`<div class="face front">${tape}<div class="photo rd">${big(w)}</div><div class="cap rd"><div class="en">${markEx(w)}</div><div class="hint">看看這個字，是什麼意思呢？</div></div></div>
     <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   $('#stage').replaceChildren(el);
   $('#acts').innerHTML=type==='M'?'<button class="btn" data-act="meet">認識了</button>':'<button class="btn" data-act="flip">翻面</button>';
