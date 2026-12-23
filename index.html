@@ -422,7 +422,13 @@ const dayNo=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth()
 const fmt=d=>{const x=new Date(d*864e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()};
 const blank=()=>({v:1,w:{},st:[],day:null});
 let saveFailed=false;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveFailed=false}catch(e){saveFailed=true}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveFailed=false;askPersist()}catch(e){saveFailed=true}}
+/* 有進度後向瀏覽器申請「永久儲存」，讓瀏覽器清空間時比較不會刪掉進度。每次開啟只問一次；不支援或被拒絕就算了，不影響使用。 */
+let persistAsked=false;
+function askPersist(){
+  if(persistAsked||!Object.keys(S.w).length)return;persistAsked=true;
+  try{const s=navigator.storage;if(s&&s.persist&&s.persisted)s.persisted().then(p=>p||s.persist()).catch(()=>{})}catch(e){}
+}
 
 const int=(x,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi;
 const okCard=c=>Array.isArray(c)&&c.length===5&&int(c[0],0,MAX_IV)&&int(c[1],0,1e6)&&int(c[2],0,1e6)&&int(c[3],0,1e6)&&int(c[4],0,1);
@@ -441,7 +447,7 @@ function clean(o){
   }
   return r;
 }
-function load(){try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}S=S||blank()}
+function load(){try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}S=S||blank();askPersist()}
 
 /* ================= 排程 ================= */
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
