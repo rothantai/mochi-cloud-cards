@@ -118,7 +118,19 @@ h1,h2,p{margin:0}
 .opts button:active{transform:translateY(2px);box-shadow:none}
 .opts button.ok{background:#cfe8c9;border-color:#8fc485;color:#2f5a2b}
 .opts button.no{background:#e9e0f2;border-color:#c9b8dc;color:#59456f}
+.opts button.ok::after{content:" ✓"}
+.opts button.no::after{content:" ✗"}
 .opts.done button:not(.ok):not(.no){opacity:.45}
+.opts:focus{outline:none}
+.photo .ask{font-size:30px;line-height:1.4;color:var(--td)}
+#qno{flex:none;font-size:15px;color:var(--soft)}
+#qno:empty,#verdict:empty{display:none}
+#verdict{position:absolute;left:4px;bottom:19px;border-radius:14px;padding:3px 16px;font-size:22px;line-height:1.5;background:#cfe8c9;color:#2f5a2b}
+#verdict.no{background:#e9e0f2;color:#59456f}
+.kinds{list-style:none;margin:0 0 14px;padding:0}
+.kinds li{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px dashed var(--line);font-size:18px}
+.kinds i{font-style:normal;font-size:22px}
+.kinds b{margin-left:auto;font-weight:400;color:var(--td)}
 .qstamp{display:grid;place-items:center;width:124px;height:124px;border:4px solid #c25c5c;border-radius:50%;color:#c25c5c;font-size:24px;line-height:1.2;rotate:-10deg;background:rgba(255,253,248,.85)}
 .award .qstamp{position:absolute;right:8%;top:40px;animation:stamp .4s backwards}
 
@@ -204,17 +216,30 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 @keyframes tilt{25%,75%{transform:rotate(-17deg)}}
 @keyframes yarn{from{transform:translateX(0)}to{transform:translateX(-22px) rotate(-150deg)}}
 
+/* 大改版通知卡：手機再矮，按鈕都在畫面裡，放不下時只捲動中間的清單 */
+#news{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));background:rgba(75,64,54,.5)}
+#news .sheet{margin:0;width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;animation:in .24s ease-out;outline:none}
+#news h2{font-size:23px;line-height:1.35;font-weight:400}
+#news ul{list-style:none;margin:10px 0 0;padding:0;overflow-y:auto;min-height:0}
+#news li{display:flex;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:16px;line-height:1.5;color:var(--soft)}
+#news li i{font-style:normal;font-size:24px;line-height:1.3}
+#news li b{display:block;font-size:18px;font-weight:400;color:var(--td)}
+#news label{flex:none;display:flex;align-items:center;gap:10px;min-height:52px;font-size:16px;cursor:pointer}
+#news input{width:22px;height:22px;margin:0;accent-color:var(--td)}
+#news input:focus-visible{outline:3px solid var(--td);outline-offset:2px}
+#news .btn{flex:none}
+#view:focus{outline:none}
 /* 矮一點的手機（iPhone SE） */
-@media (max-height:700px){#play{--cw:84px}.perch{height:56px}.perch .cat{width:84px}.acts{padding-top:12px;min-height:88px}.rate button{min-height:66px}.say{width:112px;height:112px}.cap{min-height:70px;padding-top:8px}.photo{gap:2px;padding:8px}.photo .emo{font-size:46px}.word{font-size:32px}.cap.rd{gap:8px;padding-top:10px}.cap.rd .en{font-size:clamp(20px,6vw,24px)}.opts{gap:8px}.opts button{min-height:56px;font-size:16px}}
+@media (max-height:700px){#play{--cw:84px}.perch{height:56px}#verdict{bottom:16px;font-size:20px;line-height:1.4}.perch .cat{width:84px}.acts{padding-top:12px;min-height:88px}.rate button{min-height:66px}.say{width:112px;height:112px}.cap{min-height:70px;padding-top:8px}.photo{gap:2px;padding:8px}.photo .emo{font-size:46px}.word{font-size:32px}.cap.rd{gap:8px;padding-top:10px}.cap.rd .en{font-size:clamp(20px,6vw,24px)}.opts{gap:8px}.opts button{min-height:56px;font-size:16px}}
 @media (prefers-reduced-motion:reduce){.polaroid.shake{animation:none;transition-delay:0s}*,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <div id="app">
-  <main id="view" class="view"></main>
+  <main id="view" class="view" tabindex="-1"></main>
   <section id="play" hidden>
-    <div class="bar"><button id="quit" aria-label="先休息，回首頁">✕</button><div class="track"><i id="track"></i></div></div>
-    <div class="perch"><div id="buddy" class="cat idle"></div></div>
+    <div class="bar"><button id="quit" aria-label="先休息，回首頁">✕</button><div class="track"><i id="track"></i></div><span id="qno"></span></div>
+    <div class="perch"><p id="verdict" role="status"></p><div id="buddy" class="cat idle"></div></div>
     <div class="stage" id="stage"></div>
     <div class="acts" id="acts"></div>
   </section>
@@ -223,10 +248,17 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
     <p id="tip" role="status"></p>
   </nav>
 </div>
+<div id="news" hidden></div>
 <script>
 'use strict';
-/* 版本號：顯示在首頁左上角。每次部署都要加 0.1（v1.1 → v1.2 …） */
-const APP='v1.4';
+/* 版本號：顯示在首頁左上角，每次部署都要往上加。小修 v2.0 → v2.1；大改版 v2.x → v3.0，並在 NEWS 加上那一版的通知。 */
+const APP='v2.0';
+/* 大改版通知：大版號 → 幾條新功能 [圖示, 名稱, 說明]。第一次開到新的大版號時，在首頁跳出一次；小修版不跳。 */
+const NEWS={
+  2:[['✏️','小考隨時考','學滿 20 個單字，就能按下面的「小考」，現在有三種題型。'],
+     ['🔊','發音更新','單字都換成同一個清楚的聲音。存好後，沒有網路也能聽。'],
+     ['🐾','答題動畫','答對時，麻糬會跳出來幫你蓋肉球章。']],
+};
 /* ================= 字表：date | word | zh | emoji | example_en | example_zh | 詞性 | KK 音標 =================
    新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
 const WORDS=`
@@ -530,11 +562,14 @@ function grade(c,g,t){
 }
 const isHard=w=>S.w[w]&&(S.w[w][1][4]||S.w[w][2][4]);
 /* ================= 小考 =================
-   入口只有底部導覽的「小考」。已學 20 字以上就能考，不限哪一天、不限次數；不足時按鈕反灰，點了顯示提示。 */
+   入口只有底部導覽的「小考」。已學 20 字以上就能考，不限哪一天、不限次數；不足時按鈕反灰，點了、滑鼠移上去或用鍵盤選到都會顯示提示。 */
+/* 題型：L 聽英文選中文、E 看英文選中文、Z 看中文選英文 */
+const KINDS=[['L','🎧','聽英文，選中文',5],['E','👀','看英文，選中文',3],['Z','✏️','看中文，選英文',2]];
 const quizReady=()=>Object.keys(S.w).length>=QUIZ_MIN;
 function navQuiz(){const b=$('#nq'),ok=quizReady();b.classList.toggle('off',!ok);b.setAttribute('aria-disabled',!ok)}
 let tipT;
-function tip(t){clearTimeout(tipT);$('#tip').textContent=t;if(t)tipT=setTimeout(tip,2200,'')}
+function tip(t,stay){clearTimeout(tipT);$('#tip').textContent=t;if(t&&!stay)tipT=setTimeout(tip,2200,'')}
+const why=()=>quizReady()?'':`學滿${QUIZ_MIN}個單字後開放`;
 function quizWords(t){
   const all=Object.keys(S.w),used=new Set(),out=[];
   const take=(list,max)=>{for(const k of shuffle(list.filter(k=>!used.has(k)))){if(out.length>=QUIZ_N||max<=0)break;used.add(k);out.push(k);max--}};
@@ -556,13 +591,14 @@ function near(a,b){
   const sa=new Set(A.join(''));let n=0;for(const ch of new Set(B.join('')))if(sa.has(ch))n++;
   return n>=2;
 }
+/* 字面不像、但放在一起會分不出來的意思 */
+const ALIKE=['agree/see eye to eye/deal','chat/strike up a conversation','pop/popular/trend/famous','trick/tip','closet/locker','relax/break','wonderful/magical/magic/fantastic/top','past/history','pair/set','another/extra','smart/wisely','command/demand','while/in the blink of an eye/right away/instant','magic/magical/strange','fresh/clear','reward/present/praise','visitor/passenger','nature/natural','quit/break','bright/light/sparkle','kindness/generous','popular/favorite','hit it off/friendship/buddy','surround/spread','major/top','treat/bite','mark/symbol/dot','quit/run out of','message/reply','put on/clothes','upset/bored/pain','tricky/problem'].map(x=>x.split('/'));
+const alike=(a,b)=>near(BY[a].zh,BY[b].zh)||ALIKE.some(g=>g.includes(a)&&g.includes(b));
+/* 四個選項（單字）：先用學過的字，不夠才從整份字表補；意思彼此都不能太像 */
 function choices(word){
-  const ans=BY[word].zh,picked=[];
-  const pool=shuffle(Object.keys(S.w).filter(k=>k!==word).map(k=>BY[k].zh));
-  for(const z of pool){if(picked.length>=3)break;if(!near(z,ans)&&picked.every(p=>!near(z,p)))picked.push(z)}
-  // 湊不滿 3 個就放寬：只要求中文不完全一樣
-  for(const z of pool){if(picked.length>=3)break;if(z!==ans&&!picked.includes(z))picked.push(z)}
-  return shuffle([ans,...picked]);
+  const out=[word],old=Object.keys(S.w);
+  for(const k of [...shuffle(old),...shuffle(WORDS.map(w=>w.word).filter(k=>!old.includes(k)))]){if(out.length>=4)break;if(out.every(p=>p!==k&&!alike(p,k)))out.push(k)}
+  return shuffle(out);
 }
 function stars(w){const x=S.w[w];if(!x||!x[1][0])return 0;if(!x[2][0])return 1;const m=Math.min(x[1][0],x[2][0]);return m>=30?5:m>=14?4:m>=7?3:m>=3?2:1}
 
@@ -578,7 +614,7 @@ const player=new Audio();
 let stopNow=null;                          // 收掉目前的聲音
 function hush(){const f=stopNow;stopNow=null;if(f)f()}
 function sound(cb){                        // 開始一個新的聲音，回傳 {on:還有效嗎, fin:結束}
-  hush();const o={on:true,fin(){if(!o.on)return;o.on=false;clearTimeout(o.t);player.onended=player.onerror=player.onplaying=null;player.pause();if(synth&&(synth.speaking||synth.pending))synth.cancel();
+  hush();const o={on:true,fin(){if(!o.on)return;o.on=false;loading='';clearTimeout(o.t);player.onended=player.onerror=player.onplaying=null;player.pause();if(synth&&(synth.speaking||synth.pending))synth.cancel();
     if(stopNow===o.fin)stopNow=null;document.body.classList.remove('talking');cb&&cb()}};
   stopNow=o.fin;return o;
 }
@@ -591,11 +627,12 @@ function speak(text,cb){
   o.t=setTimeout(o.fin,cb?4000:7000);
 }
 const SLOW=2500;                           // 沒有網路時由 sw.js 拿存在裝置上的音檔；音檔等這麼久還沒出聲就放棄，讓卡片繼續
+let loading='';                            // 正在載入、還沒出聲的單字
 function say(word,cb){
   const o=sound(cb),url=clips.get(word)||clip(word),quit=()=>{if(o.on){clearTimeout(o.t);o.t=setTimeout(o.fin,300)}};
   if(document.hidden){quit();return}
-  o.t=setTimeout(o.fin,SLOW);
-  player.onplaying=()=>{clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
+  loading=word;o.t=setTimeout(o.fin,SLOW);
+  player.onplaying=()=>{loading='';clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
   player.onended=o.fin;player.onerror=quit;player.src=url;
   try{const p=player.play();if(p)p.catch(quit)}catch(e){quit()}
 }
@@ -642,9 +679,9 @@ function cheer(spin){
   if(still())return;                        // 減少動態：印章直接在右下角
   st.insertAdjacentHTML('beforeend',`<div class="cat fly${spin?' spin':''}" aria-hidden="true">${CAT}</div>`);
   $('#buddy').style.visibility='hidden';    // 跳出去的這段時間，原位先空著（calm() 放回來）
-  const h=cw*208/140,bottom=H*.4+h/2,s=$('.pseal');      // h：放大後的高；中心在卡片高度的 40%
+  const h=cw*208/140,wd=Q&&$('.back .word'),bottom=wd?wd.offsetTop-4:H*.4+h/2,s=$('.pseal');      // h：放大後的高；中心在卡片高度的 40%。小考已經翻到單字卡：停在單字上方，不擋到字
   to($('.fly'),W/2-(W-14-cw/2),bottom-9);
-  to(s,W/2+cw*.74-s.offsetLeft-s.offsetWidth/2,bottom-cw*.3-s.offsetTop-s.offsetHeight/2);s.classList.add('go');
+  to(s,W/2+cw*.74-s.offsetLeft-s.offsetWidth/2,bottom-cw*(wd?.5:.3)-s.offsetTop-s.offsetHeight/2);s.classList.add('go');
 }
 const calm=()=>{$('#buddy').style.visibility=''};
 function shake(){
@@ -669,7 +706,7 @@ const listen='<div class="mini"><button data-say="word">再聽一次</button><bu
 /* ================= 刷卡 ================= */
 let cur=null,busy=false,flipped=false;
 function openPlay(){ensureDay();$('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);next()}
-function closePlay(){hush();cur=null;Q=null;clearTimeout(qT);clearTimeout(aheadT);ahead=null;calm();$('#play').hidden=true;$('#view').hidden=$('#nav').hidden=false}
+function closePlay(){hush();cur=null;Q=null;clearTimeout(qT);clearTimeout(aheadT);ahead=null;calm();$('#qno').textContent=$('#verdict').textContent='';$('#play').hidden=true;$('#view').hidden=$('#nav').hidden=false}
 function progress(){const d=S.day,left=d.q.reduce((n,i)=>n+(i[0]==='M'?2:1),0);$('#track').style.width=(d.done+left?100*d.done/(d.done+left):0)+'%'}
 function next(){
   hush();busy=false;flipped=false;calm();
@@ -721,36 +758,48 @@ function finish(){
 }
 
 /* 中途離開（✕ 或關掉網頁）就當作沒考：錯字等考完才一起處理，什麼都不存 */
-let Q=null,qT;
-function openQuiz(){
-  if(!quizReady()){tip(`先學滿${QUIZ_MIN}個單字`);return}
-  const t=dayNo();Q={t,ws:quizWords(t),i:0,right:0,wrong:[],opts:[],ans:false};
-  $('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);qNext();
+let Q=null,qT,pick=null;
+function openQuiz(){const t=why();if(t)tip(t);else go('quiz')}
+/* 開始頁：不出聲、什麼都不存。題目先選好，第一題的音檔才來得及先載入 */
+function quizStart(){
+  const t=dayNo();pick={t,ws:quizWords(t),kinds:shuffle(KINDS.flatMap(k=>Array(k[3]).fill(k[0])))};warm(pick.ws.slice(0,3));
+  V.innerHTML=`<h1 class="title">小考</h1><p class="sub">共 ${QUIZ_N} 題，從學過的單字裡出題，題型會混在一起。</p>
+  <section class="sheet"><span class="tape"></span><ul class="kinds">${KINDS.map(k=>`<li><i aria-hidden="true">${k[1]}</i>${k[2]}<b>${k[3]} 題</b></li>`).join('')}</ul>
+  <p class="sub" style="margin-bottom:16px">每題答完會看到單字卡，看完再按「下一題」。</p><button class="btn" data-act="qstart">開始小考</button></section>`;
 }
-function qNext(){
-  if(!Q)return;hush();busy=false;flipped=false;calm();
+function startQuiz(){
+  if(!pick||pick.t!==dayNo())quizStart();
+  Q={...pick,i:0,right:0,wrong:[],opts:[],ans:false};pick=null;
+  $('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);qNext(true);
+}
+function qNext(focus){
+  if(!Q)return;hush();busy=false;flipped=false;calm();$('#verdict').textContent='';quiet=Date.now()+300;      // 連點「下一題」不會誤選答案
   $('#track').style.width=100*Q.i/Q.ws.length+'%';
   if(Q.i>=Q.ws.length){qFinish();return}
-  const w=BY[Q.ws[Q.i]];cur={type:'Q',w};Q.ans=false;Q.opts=choices(w.word);
+  const w=BY[Q.ws[Q.i]],kind=Q.kinds[Q.i];cur={type:'Q',w};Q.ans=false;Q.opts=choices(w.word);
+  $('#qno').textContent=`第 ${Q.i+1}／${Q.ws.length} 題`;
   theme($('#play'),w.date);
-  const tape='<span class="tape"></span>';
-  const el=document.createElement('div');el.className='polaroid';el.dataset.type='Q';
-  el.innerHTML=`<div class="face front">${tape}<div class="photo"><button class="say" data-say="word" aria-label="播放發音">${SPEAKER}</button></div><div class="cap">第 ${Q.i+1}／${Q.ws.length} 題：聽聽看，是哪一個意思呢？</div><div class="mini"><button data-say="word">再聽一次</button></div></div>
+  const tape='<span class="tape"></span>',ask=kind==='L'?'聽聽看，是哪一個意思呢？':kind==='E'?'看看這個字，是哪一個意思呢？':'這個意思，英文是哪一個呢？';
+  const el=document.createElement('div');el.className='polaroid';el.dataset.type='Q'+kind;
+  el.innerHTML=`<div class="face front">${tape}<div class="photo">${kind==='L'?`<button class="say" data-say="word" aria-label="播放發音">${SPEAKER}</button>`:kind==='E'?big(w):`<div class="ask">${w.zh}</div>`}</div><div class="cap">${ask}</div>${kind==='L'?'<div class="mini"><button data-say="word">再聽一次</button></div>':''}</div>
     <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
+  el.querySelector('.back').inert=true;      // 還沒作答：背面的答案和發音按鈕，鍵盤和朗讀都碰不到
   $('#stage').replaceChildren(el);
-  $('#acts').innerHTML='<div class="opts">'+Q.opts.map((z,k)=>`<button data-opt="${k}">${z}</button>`).join('')+'</div>';
-  say(w.word);
+  $('#acts').innerHTML=`<div class="opts" role="group" tabindex="-1" aria-label="第 ${Q.i+1} 題，${ask}">`+Q.opts.map((k,i)=>`<button data-opt="${i}"${kind==='Z'?' class="en"':''}>${kind==='Z'?k:BY[k].zh}</button>`).join('')+'</div>';
+  if(focus)$('.opts').focus({preventScroll:true});
+  if(kind==='L')say(w.word);                 // 每題只自動播一次：聽力題出題時播，其他題型答完才播（先播會洩漏答案）
   warm(Q.ws.slice(Q.i,Q.i+4));
 }
+/* 答對答錯同一個節奏：標出對錯、翻到單字卡、按「下一題」才前進 */
 function answer(k){
   if(!Q||Q.ans)return;Q.ans=true;
-  const w=cur.w,right=Q.opts[k]===w.zh,bs=[...document.querySelectorAll('.opts button')];
-  $('.opts').classList.add('done');bs.forEach((b,i)=>{if(!right)b.disabled=true;if(Q.opts[i]===w.zh)b.classList.add('ok')});
-  if(right){Q.right++;cheer();later(()=>{if(Q){Q.i++;qNext()}},still()?900:2100);return}
-  bs[k].classList.add('no');Q.wrong.push(w.word);shake();mood('tilt',1200);
-  const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');
-  say(w.word);
-  qT=setTimeout(()=>{if(Q)$('#acts').innerHTML=`<button class="btn" data-act="qnext">${Q.i+1<Q.ws.length?'下一題':'看結果'}</button>`},700);
+  const w=cur.w,right=Q.opts[k]===w.word,bs=[...document.querySelectorAll('.opts button')],v=$('#verdict');
+  $('.opts').classList.add('done');bs.forEach((b,i)=>{b.setAttribute('aria-disabled',true);if(Q.opts[i]===w.word)b.classList.add('ok')});
+  v.className=right?'':'no';v.textContent=right?'答對了！':'再想想';
+  const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');p.querySelector('.back').inert=false;
+  if(right){Q.right++;cheer()}else{bs[k].classList.add('no');Q.wrong.push(w.word);shake();mood('tilt',1200)}
+  if(Q.kinds[Q.i]!=='L')say(w.word);
+  qT=setTimeout(()=>{if(!Q)return;const f=$('#acts').contains(document.activeElement);$('#acts').innerHTML=`<button class="btn" data-act="qnext">${Q.i+1<Q.ws.length?'下一題':'看結果'}</button>`;if(f)$('#acts .btn').focus({preventScroll:true})},700);
 }
 function qFinish(){
   const r=Q,t=r.t;
@@ -771,8 +820,8 @@ function qFinish(){
 
 /* ================= 頁面 ================= */
 const V=$('#view');let tab='home';
-function go(t,how){tab=t;[...$('#nav').children].forEach(b=>{const on=b.dataset.go===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
-  V.className='view';tip('');navQuiz();({home,dex,book,parent})[t](how);window.scrollTo(0,0)}
+function go(t,how){tab=t;[...$('#nav').children].forEach(b=>{const on=b.dataset.go===t||b.dataset.act===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  V.className='view';tip('');navQuiz();({home,dex,book,parent,quiz:quizStart})[t](how);window.scrollTo(0,0)}
 
 function home(how){
   ensureDay();
@@ -817,7 +866,7 @@ function parent(){
     <div class="stat"><span>今日完成</span><b>${ok?'已完成':d.done?'進行中':'還沒開始'}</b></div>
     <div class="stat"><span>今天認識的新字</span><b>${d.new} 個</b></div>
     <div class="stat"><span>今天翻過的卡片</span><b>${d.cards} 張</b></div></section>
-  <section class="sheet"><span class="tape"></span><h2 style="font-size:19px;font-weight:400">小考</h2><p class="sub">學滿 ${QUIZ_MIN} 個單字後，隨時可以按下方的「小考」，考 ${QUIZ_N} 題聽力選擇。</p>
+  <section class="sheet"><span class="tape"></span><h2 style="font-size:19px;font-weight:400">小考</h2><p class="sub">學滿 ${QUIZ_MIN} 個單字後，隨時可以按下方的「小考」，考 ${QUIZ_N} 題：${KINDS.map(k=>k[2].replace('，','')+' '+k[3]+' 題').join('、')}。</p>
     ${S.quiz?`<div class="stat"><span>最近成績</span><b>${fmt(S.quiz.d)}，答對 ${S.quiz.score}/${QUIZ_N}</b></div>`+(S.quiz.wrong.length?S.quiz.wrong.map(k=>`<div class="stat"><span class="en">${k}</span><b>${BY[k].zh}</b></div>`).join(''):'<p style="padding-top:10px">沒有錯字。</p>'):'<p style="padding-top:10px">還沒有小考紀錄。</p>'}</section>
   <section class="sheet"><span class="tape"></span><h2 style="font-size:19px;font-weight:400">難字清單</h2><p class="sub">連續 3 次忘記會列入，連續 2 次記住就移除。</p>
     ${hard.length?hard.map(w=>`<div class="stat"><span class="en">${w.word}</span><b>${w.zh}</b></div>`).join(''):'<p style="padding-top:10px">目前沒有難字。</p>'}</section>
@@ -845,6 +894,7 @@ document.addEventListener('click',e=>{
   if(ahead&&out&&!Q&&!S.day.q.length){runAhead();return}      // 最後一張的動畫中按 ✕：直接到完成畫面
   if(!out&&Date.now()<quiet)return;
   if(ahead&&!out&&!said){if(Date.now()>=aheadAt)runAhead();return}
+  if(b&&b.id==='newsok'){closeNews(true);return}
   if(!b){if(e.target.closest('.polaroid:not(.flip)'))flip();return}
   const x=b.dataset;
   if(b.id==='quit'){if(Q||ahead||!busy){closePlay();go('home')}}
@@ -852,7 +902,7 @@ document.addEventListener('click',e=>{
   else if(x.say){
     const ex=x.say==='ex',voc=ex?speak:say,t=cur&&(ex?cur.w.example_en:cur.w.word);
     if(ahead){const f=ahead,n=++sayN;clearTimeout(aheadT);voc(t,()=>{if(ahead===f&&n===sayN)aheadT=setTimeout(runAhead,700)})}   // 動畫中按聽發音：聽完再換下一張
-    else if(!busy&&cur)voc(t)}
+    else if(!busy&&cur&&!(Q&&!ex&&loading===t))voc(t)}      // 小考：同一個字還在載入就不重來，等它出聲
   else if(x.w)say(x.w);
   else if(x.opt)answer(+x.opt);
   else if(x.rate)rate(+x.rate);
@@ -864,11 +914,32 @@ document.addEventListener('click',e=>{
   else if(x.act==='check')check();
   else if(x.act==='restore')restore();
   else if(x.act==='quiz')openQuiz();
-  else if(x.act==='qnext'){if(Q){Q.i++;qNext()}}
+  else if(x.act==='qstart')startQuiz();
+  else if(x.act==='qnext'){if(Q&&Q.ans){Q.i++;qNext(true)}}
 });
+const nq=$('#nq');
+nq.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')tip(why(),true)});nq.addEventListener('pointerleave',()=>tip(''));
+nq.addEventListener('focus',()=>{if(nq.matches(':focus-visible'))tip(why(),true)});nq.addEventListener('blur',()=>tip(''));
 /* 從背景回來：停掉卡住的語音；不在刷卡時順便檢查是否換日 */
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hush()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
-load();go('home');warm(S.day.q.slice(0,2).map(i=>i[1]));
+/* ================= 大改版通知 =================
+   記在自己的欄位 mochi-cloud-news={seen:看過的大版號, off:勾了不再提示}，和進度、存檔碼分開。按「知道了」才算看過，沒按就關掉網頁，下次開還會出現。 */
+const NEWS_KEY='mochi-cloud-news',MAJOR=parseInt(APP.slice(1),10);
+function newsState(){try{const o=JSON.parse(localStorage.getItem(NEWS_KEY))||{};return{seen:Number(o.seen)||0,off:o.off===true}}catch(e){return{seen:0,off:false}}}
+function openNews(){
+  const st=newsState(),list=NEWS[MAJOR];if(!list||st.off||st.seen>=MAJOR)return;
+  $('#news').innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newst" tabindex="-1"><span class="tape"></span><h2 id="newst">手帳更新到 ${APP} 了</h2>
+    <ul>${list.map(x=>`<li><i aria-hidden="true">${x[0]}</i><div><b>${x[1]}</b>${x[2]}</div></li>`).join('')}</ul>
+    <label><input type="checkbox" id="newsoff">不再提示</label><button class="btn" id="newsok">知道了</button></div>`;
+  $('#news').hidden=false;$('#app').inert=true;document.documentElement.style.overflow='hidden';$('#news .sheet').focus({preventScroll:true});
+}
+function closeNews(seen){
+  if($('#news').hidden)return;
+  if(seen)try{localStorage.setItem(NEWS_KEY,JSON.stringify({seen:MAJOR,off:$('#newsoff').checked}))}catch(e){}      // 不能儲存時照樣關掉，這次不會再跳
+  $('#news').hidden=true;$('#news').textContent='';$('#app').inert=false;document.documentElement.style.overflow='';V.focus({preventScroll:true});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNews(false)});
+load();go('home');openNews();warm(S.day.q.slice(0,2).map(i=>i[1]));
 </script>
 <script>
 /* sw.js 收到 'audio' 就在背景把還沒存的單字音檔存到裝置上；開啟、更新、回到畫面、恢復連線時都接著存 */
