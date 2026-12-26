@@ -128,7 +128,7 @@ h1,h2,p{margin:0}
 #play{--cw:104px}
 .fly{position:absolute;right:calc(14px - var(--cw)/2);bottom:calc(100% - 9px);width:calc(var(--cw)*2);z-index:2;pointer-events:none;transform-origin:50% 100%;transform:scale(.5);animation:fly 1.65s}
 .fly.spin svg{animation:spin .5s ease-out;transform-origin:50% 60%}
-.pseal{position:absolute;right:-24px;bottom:-30px;width:96px;height:96px;z-index:3;pointer-events:none;display:grid;place-items:center;border:5px solid #ea8fa0;border-radius:50%;color:#ea8fa0;background:rgba(255,250,249,.94);transform:rotate(12deg) scale(.58)}
+.pseal{--z:calc(var(--cw)*.9);position:absolute;right:calc(-4px - var(--z)*.2);bottom:calc(-10px - var(--z)*.2);width:var(--z);height:var(--z);z-index:3;pointer-events:none;display:grid;place-items:center;border:5px solid #ea8fa0;border-radius:50%;color:#ea8fa0;background:rgba(255,250,249,.94);transform:rotate(12deg) scale(.6)}
 .pseal svg{width:64%;fill:currentColor}
 .pseal.go{animation:pseal 1.65s}
 .polaroid.shake{animation:shake .3s linear;transition-delay:.3s}
@@ -226,7 +226,7 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 <script>
 'use strict';
 /* 版本號：顯示在首頁左上角。每次部署都要加 0.1（v1.1 → v1.2 …） */
-const APP='v1.1';
+const APP='v1.2';
 /* ================= 字表：date | word | zh | emoji | example_en | example_zh | 詞性 | KK 音標 =================
    新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
 const WORDS=`
@@ -614,7 +614,7 @@ function cheer(spin){
   $('#buddy').style.visibility='hidden';    // 跳出去的這段時間，原位先空著（calm() 放回來）
   const h=cw*208/140,bottom=H*.4+h/2,s=$('.pseal');      // h：放大後的高；中心在卡片高度的 40%
   to($('.fly'),W/2-(W-14-cw/2),bottom-9);
-  to(s,W/2+cw*.68-(W+24-48),bottom-h*.26-(H+30-48));s.classList.add('go');
+  to(s,W/2+cw*.74-s.offsetLeft-s.offsetWidth/2,bottom-cw*.3-s.offsetTop-s.offsetHeight/2);s.classList.add('go');
 }
 const calm=()=>{$('#buddy').style.visibility=''};
 function shake(){
@@ -676,7 +676,7 @@ function rate(g){
   save();
   if(g===0){shake();mood('tilt',1200);const t0=Date.now();speak(w.word,()=>setTimeout(next,Math.max(150,900-(Date.now()-t0))))}
   else if(g===1){mood('nod',500);setTimeout(next,420)}
-  else{cheer(spin);later(next,still()?900:1900)}
+  else{cheer(spin);later(next,still()?900:2100)}
 }
 /* 今天的貼紙：一天一張，剛拿到時回傳 true */
 let got=false;
@@ -714,7 +714,7 @@ function answer(k){
   if(!Q||Q.ans)return;Q.ans=true;
   const w=cur.w,right=Q.opts[k]===w.zh,bs=[...document.querySelectorAll('.opts button')];
   $('.opts').classList.add('done');bs.forEach((b,i)=>{if(!right)b.disabled=true;if(Q.opts[i]===w.zh)b.classList.add('ok')});
-  if(right){Q.right++;cheer();later(()=>{if(Q){Q.i++;qNext()}},still()?900:1900);return}
+  if(right){Q.right++;cheer();later(()=>{if(Q){Q.i++;qNext()}},still()?900:2100);return}
   bs[k].classList.add('no');Q.wrong.push(w.word);shake();mood('tilt',1200);
   const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');
   speak(w.word);
