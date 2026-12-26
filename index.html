@@ -226,7 +226,7 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 <script>
 'use strict';
 /* 版本號：顯示在首頁左上角。每次部署都要加 0.1（v1.1 → v1.2 …） */
-const APP='v1.3';
+const APP='v1.4';
 /* ================= 字表：date | word | zh | emoji | example_en | example_zh | 詞性 | KK 音標 =================
    新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
 const WORDS=`
@@ -567,10 +567,10 @@ function choices(word){
 function stars(w){const x=S.w[w];if(!x||!x[1][0])return 0;if(!x[2][0])return 1;const m=Math.min(x[1][0],x[2][0]);return m>=30?5:m>=14?4:m>=7?3:m>=3?2:1}
 
 /* ================= 發音 =================
-   單字 say()：先播真人錄音，沒有錄音、離線、太慢或被瀏覽器擋下時，改用語音合成。例句 speak()：一律用語音合成。
-   同一時間只會有一個聲音；換卡、離開或播新的聲音時，舊的立刻停。cb 在聲音結束（或停掉、逾時）時一定會叫一次，卡片不會卡住。 */
+   單字 say()：只播 audio/單字.mp3（tools/make_audio.py 用同一個聲音預先做好），不用語音合成。例句 speak()：語音合成。
+   同一時間只會有一個聲音；換卡、離開或播新的聲音時，舊的立刻停。cb 在聲音結束（或停掉、載入失敗、逾時）時一定會叫一次，卡片不會卡住。 */
 const synth=window.speechSynthesis;let voice=null,keep=null;
-/* 美式語音：Samantha（有高音質版就先用）→ Google US English → 其他 */
+/* 例句用的美式語音：Samantha（有高音質版就先用）→ Google US English → 其他 */
 function pickVoice(){if(!synth)return;const v=synth.getVoices().filter(x=>/^en[-_]US/i.test(x.lang)),by=re=>v.find(x=>re.test(x.name+' '+x.voiceURI));
   voice=by(/Samantha.*(premium|enhanced|優化|增強|高級)/i)||by(/Samantha/i)||by(/Google US English/i)||by(/Google|Ava|Allison|Aria|Jenny/i)||v.find(x=>x.default)||v[0]||null}
 if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice)}
@@ -582,82 +582,36 @@ function sound(cb){                        // 開始一個新的聲音，回傳 
     if(stopNow===o.fin)stopNow=null;document.body.classList.remove('talking');cb&&cb()}};
   stopNow=o.fin;return o;
 }
-function tts(o,text,rate,ms){
-  clearTimeout(o.t);
-  if(!synth||!window.SpeechSynthesisUtterance){o.t=setTimeout(o.fin,300);return}
+function speak(text,cb){
+  const o=sound(cb);
+  if(document.hidden||!synth||!window.SpeechSynthesisUtterance){o.t=setTimeout(o.fin,300);return}      // 畫面沒開著就不出聲
   pickVoice();
-  if(synth.speaking||synth.pending)synth.cancel();
-  const u=keep=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate;
+  const u=keep=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=.95;
   u.onend=u.onerror=o.fin;document.body.classList.add('talking');synth.speak(u);
-  o.t=setTimeout(o.fin,ms);
+  o.t=setTimeout(o.fin,cb?4000:7000);
 }
-function speak(text,cb){const o=sound(cb);if(document.hidden)o.t=setTimeout(o.fin,300);else tts(o,text,.95,cb?4000:7000)}
-const SLOW=1000;                           // 錄音等這麼久還沒出聲就改用語音合成
+const SLOW=2500;                           // 沒有網路時由 sw.js 拿存在裝置上的音檔；音檔等這麼久還沒出聲就放棄，讓卡片繼續
 function say(word,cb){
-  const o=sound(cb),rec=recs.get(word);let swap=false;
-  if(document.hidden){o.t=setTimeout(o.fin,300);return}      // 畫面沒開著就不出聲
-  const back=()=>{if(!o.on||swap)return;swap=true;player.onended=player.onerror=player.onplaying=null;player.pause();tts(o,word,.9,cb?2600:6000)};
-  const play=url=>{
-    if(!o.on||swap)return;
-    player.onplaying=()=>{clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
-    player.onended=o.fin;player.onerror=back;player.src=url;
-    try{const p=player.play();if(p)p.catch(back)}catch(e){back()}
-  };
-  if(rec&&rec.url!==undefined?!rec.url:navigator.onLine===false){back();return}
-  o.t=setTimeout(back,SLOW);
-  if(rec&&rec.url)play(rec.url);else find(word).then(u=>u?play(u):back());
+  const o=sound(cb),url=clips.get(word)||clip(word),quit=()=>{if(o.on){clearTimeout(o.t);o.t=setTimeout(o.fin,300)}};
+  if(document.hidden){quit();return}
+  o.t=setTimeout(o.fin,SLOW);
+  player.onplaying=()=>{clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
+  player.onended=o.fin;player.onerror=quit;player.src=url;
+  try{const p=player.play();if(p)p.catch(quit)}catch(e){quit()}
 }
-/* iPhone 只准在點按當下開始播放：第一次點畫面時，用同一個播放器播一段無聲、語音合成也唸一次空白，之後才能自動播放 */
+/* iPhone 只准在點按當下開始播放：第一次點畫面時，用同一個播放器播一段無聲，之後換卡才能自動播放 */
 const HUSH='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA'+'gICA'.repeat(133);
-document.addEventListener('click',()=>{
-  try{player.src=HUSH;const p=player.play();if(p)p.catch(()=>{});
-    if(synth&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}}catch(e){}
-},{capture:true,once:true});
-
-/* 真人錄音：向 dictionaryapi.dev 查單字（只送出單字本身），下載 mp3 放在記憶體，關掉網頁就沒了。
-   字典列出的 mp3 打不開時，到它註明的原始出處 Wikimedia Commons 拿同一段錄音。
-   recs[單字]={url:網址；null=沒有錄音；undefined=還在找, p:查詢中的 Promise, at:上次失敗時間} */
-const recs=new Map(),DICT='https://api.dictionaryapi.dev/api/v2/entries/en/',COMMONS='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=videoinfo&viprop=derivatives&pageids=';
-let dictFiles=true;                        // 字典自己的 mp3 打不開過一次，這次開啟就直接去出處拿
-async function get(url){
-  const c=window.AbortController?new AbortController():null,t=setTimeout(()=>c&&c.abort(),8000);
-  try{return await fetch(url,c?{signal:c.signal}:{})}finally{clearTimeout(t)}
-}
-async function mp3(url){const r=await get(url);if(!r.ok)throw Error(r.status);const b=await r.blob();if(!b.size||/text|json/.test(b.type))throw Error('not audio');return URL.createObjectURL(b.type.startsWith('audio/')?b:new Blob([b],{type:'audio/mpeg'}))}
-/* KK 和 IPA 換成同一套寫法再比，同一個拼法有不同唸法時（bow、present）才挑得到對的那個 */
-const plain=x=>x.toLowerCase().replace(/[\/\[\]().ːˏˌ̩ ̯ ͡]/g,'').replace(/ˋ/g,'ˈ').replace(/ɹ/g,'r').replace(/ɡ/g,'g').replace(/eɪ/g,'e').replace(/oʊ|əʊ/g,'o').replace(/ɝ|ɜr|ər/g,'ɚ').replace(/i|ɪ/g,'i').replace(/u|ʊ/g,'u');
-function gap(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]}
-/* 從字典的回答挑一段錄音：美式優先，再來英式、其他；同一種口音裡挑唸法最接近這個網站音標的 */
-function choose(list,word){
-  const kk=plain((BY[word]||{}).kk||''),out=[];
-  for(const e of Array.isArray(list)?list:[])for(const p of (e&&e.phonetics)||[]){
-    if(!p||!p.audio)continue;
-    const url=p.audio.replace(/^\/\//,'https://');if(!/^https:\/\//.test(url))continue;
-    const f=decodeURIComponent(url.split('/').pop()).toLowerCase();
-    out.push({url,id:(/[?&]curid=(\d+)/.exec(p.sourceUrl||'')||[])[1],a:/-us\b/.test(f)?0:/-uk\b/.test(f)?1:2,g:p.text?gap(plain(p.text),kk):99});
-  }
-  return out.sort((x,y)=>x.a-y.a||x.g-y.g)[0]||null;
-}
-async function lookup(word){
-  const r=await get(DICT+encodeURIComponent(word));
-  if(r.status===404)return null;
-  if(!r.ok)throw Error(r.status);
-  const c=choose(await r.json(),word);if(!c)return null;
-  if(dictFiles||!c.id)try{return await mp3(c.url)}catch(e){dictFiles=false;if(!c.id)throw e}
-  const j=await(await get(COMMONS+c.id)).json(),v=j.query.pages[0].videoinfo[0].derivatives.find(d=>d.type==='audio/mpeg');
-  return await mp3(v.src);
-}
-/* 一定回傳網址或 null，不會丟錯。網路失敗的 30 秒後才再試，不會一直打擾免費服務 */
-function find(word){
-  let o=recs.get(word);if(!o)recs.set(word,o={});
-  if(o.url!==undefined)return Promise.resolve(o.url);
-  if(o.p)return o.p;
-  if(o.at&&Date.now()-o.at<3e4)return Promise.resolve(null);
-  return o.p=lookup(word).then(u=>o.url=u,()=>{o.at=Date.now();return null}).then(u=>{o.p=null;return u});
-}
-/* 先把接下來幾張的錄音抓好，一個一個來 */
+document.addEventListener('click',()=>{try{player.src=HUSH;const p=player.play();if(p)p.catch(()=>{})}catch(e){}},{capture:true,once:true});
+/* 先把接下來幾張的音檔抓進記憶體，翻卡時馬上有聲音。clips：單字 → 記憶體裡的網址；抓不到的下次再抓 */
+const clips=new Map(),clip=w=>'audio/'+encodeURIComponent(w)+'.mp3';
 let warmN=0;
-async function warm(words){const n=++warmN;for(const w of new Set(words)){if(n!==warmN||navigator.onLine===false)return;await find(w)}}
+async function warm(words){
+  const n=++warmN;
+  for(const w of new Set(words)){
+    if(n!==warmN)return;
+    if(!clips.has(w))try{const r=await fetch(clip(w)),b=r.ok&&await r.blob();if(b&&b.size&&/^audio\//.test(b.type))clips.set(w,URL.createObjectURL(b))}catch(e){}
+  }
+}
 
 /* ================= 麻糬 ================= */
 const CAT=`<svg viewBox="0 0 140 104" aria-hidden="true">
@@ -916,6 +870,14 @@ document.addEventListener('click',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hush()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
 load();go('home');warm(S.day.q.slice(0,2).map(i=>i[1]));
 </script>
-<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
+<script>
+/* sw.js 收到 'audio' 就在背景把還沒存的單字音檔存到裝置上；開啟、更新、回到畫面、恢復連線時都接著存 */
+if('serviceWorker' in navigator){
+  const sw=navigator.serviceWorker,store=()=>{if(sw.controller)sw.controller.postMessage('audio')};
+  addEventListener('load',()=>{sw.register('sw.js').catch(()=>{});store()});
+  sw.addEventListener('controllerchange',store);addEventListener('online',store);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)store()});
+}
+</script>
 </body>
 </html>
