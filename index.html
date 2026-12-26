@@ -252,7 +252,7 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 <script>
 'use strict';
 /* 版本號：顯示在首頁左上角，每次部署都要往上加。小修 v2.0 → v2.1；大改版 v2.x → v3.0，並在 NEWS 加上那一版的通知。 */
-const APP='v2.0';
+const APP='v2.1';
 /* 大改版通知：大版號 → 幾條新功能 [圖示, 名稱, 說明]。第一次開到新的大版號時，在首頁跳出一次；小修版不跳。 */
 const NEWS={
   2:[['✏️','小考隨時考','學滿 20 個單字，就能按下面的「小考」，現在有三種題型。'],
@@ -611,28 +611,29 @@ function pickVoice(){if(!synth)return;const v=synth.getVoices().filter(x=>/^en[-
   voice=by(/Samantha.*(premium|enhanced|優化|增強|高級)/i)||by(/Samantha/i)||by(/Google US English/i)||by(/Google|Ava|Allison|Aria|Jenny/i)||v.find(x=>x.default)||v[0]||null}
 if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice)}
 const player=new Audio();
-let stopNow=null;                          // 收掉目前的聲音
+let stopNow=null,now=null;                          // 收掉目前的聲音
 function hush(){const f=stopNow;stopNow=null;if(f)f()}
 function sound(cb){                        // 開始一個新的聲音，回傳 {on:還有效嗎, fin:結束}
-  hush();const o={on:true,fin(){if(!o.on)return;o.on=false;loading='';clearTimeout(o.t);player.onended=player.onerror=player.onplaying=null;player.pause();if(synth&&(synth.speaking||synth.pending))synth.cancel();
+  hush();const o={on:true,fin(){if(!o.on)return;o.on=false;clearTimeout(o.t);player.onended=player.onerror=player.onplaying=null;player.pause();if(o.tts)synth.cancel();
     if(stopNow===o.fin)stopNow=null;document.body.classList.remove('talking');cb&&cb()}};
-  stopNow=o.fin;return o;
+  stopNow=o.fin;now=o;return o;
 }
 function speak(text,cb){
   const o=sound(cb);
   if(document.hidden||!synth||!window.SpeechSynthesisUtterance){o.t=setTimeout(o.fin,300);return}      // 畫面沒開著就不出聲
   pickVoice();
   const u=keep=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=.95;
+  o.tts=true;                              // 停的時候一定要 cancel：有些瀏覽器還沒出聲時 speaking 是 false，不取消的話等一下會跟下一個聲音疊在一起
+  u.onstart=()=>{if(!o.on&&!(now.on&&now.tts))synth.cancel()};      // 取消了還是出聲：馬上再停一次
   u.onend=u.onerror=o.fin;document.body.classList.add('talking');synth.speak(u);
   o.t=setTimeout(o.fin,cb?4000:7000);
 }
 const SLOW=2500;                           // 沒有網路時由 sw.js 拿存在裝置上的音檔；音檔等這麼久還沒出聲就放棄，讓卡片繼續
-let loading='';                            // 正在載入、還沒出聲的單字
 function say(word,cb){
   const o=sound(cb),url=clips.get(word)||clip(word),quit=()=>{if(o.on){clearTimeout(o.t);o.t=setTimeout(o.fin,300)}};
   if(document.hidden){quit();return}
-  loading=word;o.t=setTimeout(o.fin,SLOW);
-  player.onplaying=()=>{loading='';clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
+  o.t=setTimeout(o.fin,SLOW);
+  player.onplaying=()=>{clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
   player.onended=o.fin;player.onerror=quit;player.src=url;
   try{const p=player.play();if(p)p.catch(quit)}catch(e){quit()}
 }
@@ -774,8 +775,8 @@ function startQuiz(){
 }
 function qNext(focus){
   if(!Q)return;hush();busy=false;flipped=false;calm();$('#verdict').textContent='';quiet=Date.now()+300;      // 連點「下一題」不會誤選答案
-  $('#track').style.width=100*Q.i/Q.ws.length+'%';
   if(Q.i>=Q.ws.length){qFinish();return}
+  $('#track').style.width=100*(Q.i+1)/Q.ws.length+'%';      // 第 N 題就是 N/10，作答前後一樣
   const w=BY[Q.ws[Q.i]],kind=Q.kinds[Q.i];cur={type:'Q',w};Q.ans=false;Q.opts=choices(w.word);
   $('#qno').textContent=`第 ${Q.i+1}／${Q.ws.length} 題`;
   theme($('#play'),w.date);
@@ -795,7 +796,7 @@ function answer(k){
   if(!Q||Q.ans)return;Q.ans=true;
   const w=cur.w,right=Q.opts[k]===w.word,bs=[...document.querySelectorAll('.opts button')],v=$('#verdict');
   $('.opts').classList.add('done');bs.forEach((b,i)=>{b.setAttribute('aria-disabled',true);if(Q.opts[i]===w.word)b.classList.add('ok')});
-  v.className=right?'':'no';v.textContent=right?'答對了！':'再想想';
+  v.className=right?'':'no';v.textContent=right?'答對了！':'答案是這個';
   const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');p.querySelector('.back').inert=false;
   if(right){Q.right++;cheer()}else{bs[k].classList.add('no');Q.wrong.push(w.word);shake();mood('tilt',1200)}
   if(Q.kinds[Q.i]!=='L')say(w.word);
@@ -807,7 +808,7 @@ function qFinish(){
   // 同一天考好幾次：今天已經重置過的字（間隔 1 天、明天到期）不再重複算一次忘記
   r.wrong.forEach(k=>{const c=S.w[k][1];if(!(c[0]===1&&c[1]===t+1&&c[2]>0))grade(c,0,t)});
   S.quiz={d:t,score:r.right,wrong:r.wrong};save();
-  closePlay();go('home');
+  closePlay();go('home');mark('quiz');
   const all=r.right===r.ws.length;
   V.innerHTML=`<div class="done"><h1 class="title">${all?'全部答對了！好厲害':`答對 ${r.right}/${r.ws.length}`}</h1>
     <div class="award"><span class="qstamp">小考<br>完成</span><div class="cat ${all?'jump':'idle'}" style="position:absolute;left:6%;top:24px;width:150px">${CAT}</div></div>
@@ -820,7 +821,8 @@ function qFinish(){
 
 /* ================= 頁面 ================= */
 const V=$('#view');let tab='home';
-function go(t,how){tab=t;[...$('#nav').children].forEach(b=>{const on=b.dataset.go===t||b.dataset.act===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+function mark(t){tab=t;[...$('#nav').children].forEach(b=>{const on=b.dataset.go===t||b.dataset.act===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')})}
+function go(t,how){mark(t);
   V.className='view';tip('');navQuiz();({home,dex,book,parent,quiz:quizStart})[t](how);window.scrollTo(0,0)}
 
 function home(how){
@@ -892,7 +894,7 @@ function restore(){if(!incoming)return;S=incoming;incoming=null;save();parent();
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'),out=b&&b.id==='quit',said=b&&b.dataset.say;
   if(ahead&&out&&!Q&&!S.day.q.length){runAhead();return}      // 最後一張的動畫中按 ✕：直接到完成畫面
-  if(!out&&Date.now()<quiet)return;
+  if(!out&&!(Q&&said)&&Date.now()<quiet)return;
   if(ahead&&!out&&!said){if(Date.now()>=aheadAt)runAhead();return}
   if(b&&b.id==='newsok'){closeNews(true);return}
   if(!b){if(e.target.closest('.polaroid:not(.flip)'))flip();return}
@@ -902,7 +904,7 @@ document.addEventListener('click',e=>{
   else if(x.say){
     const ex=x.say==='ex',voc=ex?speak:say,t=cur&&(ex?cur.w.example_en:cur.w.word);
     if(ahead){const f=ahead,n=++sayN;clearTimeout(aheadT);voc(t,()=>{if(ahead===f&&n===sayN)aheadT=setTimeout(runAhead,700)})}   // 動畫中按聽發音：聽完再換下一張
-    else if(!busy&&cur&&!(Q&&!ex&&loading===t))voc(t)}      // 小考：同一個字還在載入就不重來，等它出聲
+    else if(!busy&&cur)voc(t)}               // 播放中或載入中再按：舊的先停，從頭播
   else if(x.w)say(x.w);
   else if(x.opt)answer(+x.opt);
   else if(x.rate)rate(+x.rate);
