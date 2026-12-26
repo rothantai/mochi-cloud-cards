@@ -226,7 +226,7 @@ textarea{width:100%;height:96px;border:2px solid var(--line);border-radius:12px;
 <script>
 'use strict';
 /* 版本號：顯示在首頁左上角。每次部署都要加 0.1（v1.1 → v1.2 …） */
-const APP='v1.2';
+const APP='v1.3';
 /* ================= 字表：date | word | zh | emoji | example_en | example_zh | 詞性 | KK 音標 =================
    新增字請接在最後面。例句要原封不動包含單字（挖空用），最多 8 個英文字。 */
 const WORDS=`
@@ -566,22 +566,98 @@ function choices(word){
 }
 function stars(w){const x=S.w[w];if(!x||!x[1][0])return 0;if(!x[2][0])return 1;const m=Math.min(x[1][0],x[2][0]);return m>=30?5:m>=14?4:m>=7?3:m>=3?2:1}
 
-/* ================= 發音 ================= */
+/* ================= 發音 =================
+   單字 say()：先播真人錄音，沒有錄音、離線、太慢或被瀏覽器擋下時，改用語音合成。例句 speak()：一律用語音合成。
+   同一時間只會有一個聲音；換卡、離開或播新的聲音時，舊的立刻停。cb 在聲音結束（或停掉、逾時）時一定會叫一次，卡片不會卡住。 */
 const synth=window.speechSynthesis;let voice=null,keep=null;
-function pickVoice(){if(!synth)return;const v=synth.getVoices().filter(x=>/^en[-_]US/i.test(x.lang));
-  voice=v.find(x=>/Samantha|Ava|Allison/i.test(x.name))||v.find(x=>/Google|Aria|Jenny/i.test(x.name))||v.find(x=>x.default)||v[0]||null}
+/* 美式語音：Samantha（有高音質版就先用）→ Google US English → 其他 */
+function pickVoice(){if(!synth)return;const v=synth.getVoices().filter(x=>/^en[-_]US/i.test(x.lang)),by=re=>v.find(x=>re.test(x.name+' '+x.voiceURI));
+  voice=by(/Samantha.*(premium|enhanced|優化|增強|高級)/i)||by(/Samantha/i)||by(/Google US English/i)||by(/Google|Ava|Allison|Aria|Jenny/i)||v.find(x=>x.default)||v[0]||null}
 if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice)}
-/* 第一次一定由「開始」按鈕呼叫（iOS Safari 需要手勢），之後才會自動播放 */
-function speak(text,cb){
-  let ended=false;const fin=()=>{if(ended)return;ended=true;if(keep===u)document.body.classList.remove('talking');cb&&cb()};
-  let u=null;
-  if(!synth||!window.SpeechSynthesisUtterance){setTimeout(fin,300);return}
-  if(!voice)pickVoice();
-  if(synth.speaking||synth.pending)synth.cancel();
-  u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=1;
-  u.onend=u.onerror=fin;keep=u;document.body.classList.add('talking');synth.speak(u);
-  setTimeout(fin,cb?2600:6000);
+const player=new Audio();
+let stopNow=null;                          // 收掉目前的聲音
+function hush(){const f=stopNow;stopNow=null;if(f)f()}
+function sound(cb){                        // 開始一個新的聲音，回傳 {on:還有效嗎, fin:結束}
+  hush();const o={on:true,fin(){if(!o.on)return;o.on=false;clearTimeout(o.t);player.onended=player.onerror=player.onplaying=null;player.pause();if(synth&&(synth.speaking||synth.pending))synth.cancel();
+    if(stopNow===o.fin)stopNow=null;document.body.classList.remove('talking');cb&&cb()}};
+  stopNow=o.fin;return o;
 }
+function tts(o,text,rate,ms){
+  clearTimeout(o.t);
+  if(!synth||!window.SpeechSynthesisUtterance){o.t=setTimeout(o.fin,300);return}
+  pickVoice();
+  if(synth.speaking||synth.pending)synth.cancel();
+  const u=keep=new SpeechSynthesisUtterance(text);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate;
+  u.onend=u.onerror=o.fin;document.body.classList.add('talking');synth.speak(u);
+  o.t=setTimeout(o.fin,ms);
+}
+function speak(text,cb){const o=sound(cb);if(document.hidden)o.t=setTimeout(o.fin,300);else tts(o,text,.95,cb?4000:7000)}
+const SLOW=1000;                           // 錄音等這麼久還沒出聲就改用語音合成
+function say(word,cb){
+  const o=sound(cb),rec=recs.get(word);let swap=false;
+  if(document.hidden){o.t=setTimeout(o.fin,300);return}      // 畫面沒開著就不出聲
+  const back=()=>{if(!o.on||swap)return;swap=true;player.onended=player.onerror=player.onplaying=null;player.pause();tts(o,word,.9,cb?2600:6000)};
+  const play=url=>{
+    if(!o.on||swap)return;
+    player.onplaying=()=>{clearTimeout(o.t);document.body.classList.add('talking');o.t=setTimeout(o.fin,5000)};
+    player.onended=o.fin;player.onerror=back;player.src=url;
+    try{const p=player.play();if(p)p.catch(back)}catch(e){back()}
+  };
+  if(rec&&rec.url!==undefined?!rec.url:navigator.onLine===false){back();return}
+  o.t=setTimeout(back,SLOW);
+  if(rec&&rec.url)play(rec.url);else find(word).then(u=>u?play(u):back());
+}
+/* iPhone 只准在點按當下開始播放：第一次點畫面時，用同一個播放器播一段無聲、語音合成也唸一次空白，之後才能自動播放 */
+const HUSH='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA'+'gICA'.repeat(133);
+document.addEventListener('click',()=>{
+  try{player.src=HUSH;const p=player.play();if(p)p.catch(()=>{});
+    if(synth&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}}catch(e){}
+},{capture:true,once:true});
+
+/* 真人錄音：向 dictionaryapi.dev 查單字（只送出單字本身），下載 mp3 放在記憶體，關掉網頁就沒了。
+   字典列出的 mp3 打不開時，到它註明的原始出處 Wikimedia Commons 拿同一段錄音。
+   recs[單字]={url:網址；null=沒有錄音；undefined=還在找, p:查詢中的 Promise, at:上次失敗時間} */
+const recs=new Map(),DICT='https://api.dictionaryapi.dev/api/v2/entries/en/',COMMONS='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=videoinfo&viprop=derivatives&pageids=';
+let dictFiles=true;                        // 字典自己的 mp3 打不開過一次，這次開啟就直接去出處拿
+async function get(url){
+  const c=window.AbortController?new AbortController():null,t=setTimeout(()=>c&&c.abort(),8000);
+  try{return await fetch(url,c?{signal:c.signal}:{})}finally{clearTimeout(t)}
+}
+async function mp3(url){const r=await get(url);if(!r.ok)throw Error(r.status);const b=await r.blob();if(!b.size||/text|json/.test(b.type))throw Error('not audio');return URL.createObjectURL(b.type.startsWith('audio/')?b:new Blob([b],{type:'audio/mpeg'}))}
+/* KK 和 IPA 換成同一套寫法再比，同一個拼法有不同唸法時（bow、present）才挑得到對的那個 */
+const plain=x=>x.toLowerCase().replace(/[\/\[\]().ːˏˌ̩ ̯ ͡]/g,'').replace(/ˋ/g,'ˈ').replace(/ɹ/g,'r').replace(/ɡ/g,'g').replace(/eɪ/g,'e').replace(/oʊ|əʊ/g,'o').replace(/ɝ|ɜr|ər/g,'ɚ').replace(/i|ɪ/g,'i').replace(/u|ʊ/g,'u');
+function gap(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]}
+/* 從字典的回答挑一段錄音：美式優先，再來英式、其他；同一種口音裡挑唸法最接近這個網站音標的 */
+function choose(list,word){
+  const kk=plain((BY[word]||{}).kk||''),out=[];
+  for(const e of Array.isArray(list)?list:[])for(const p of (e&&e.phonetics)||[]){
+    if(!p||!p.audio)continue;
+    const url=p.audio.replace(/^\/\//,'https://');if(!/^https:\/\//.test(url))continue;
+    const f=decodeURIComponent(url.split('/').pop()).toLowerCase();
+    out.push({url,id:(/[?&]curid=(\d+)/.exec(p.sourceUrl||'')||[])[1],a:/-us\b/.test(f)?0:/-uk\b/.test(f)?1:2,g:p.text?gap(plain(p.text),kk):99});
+  }
+  return out.sort((x,y)=>x.a-y.a||x.g-y.g)[0]||null;
+}
+async function lookup(word){
+  const r=await get(DICT+encodeURIComponent(word));
+  if(r.status===404)return null;
+  if(!r.ok)throw Error(r.status);
+  const c=choose(await r.json(),word);if(!c)return null;
+  if(dictFiles||!c.id)try{return await mp3(c.url)}catch(e){dictFiles=false;if(!c.id)throw e}
+  const j=await(await get(COMMONS+c.id)).json(),v=j.query.pages[0].videoinfo[0].derivatives.find(d=>d.type==='audio/mpeg');
+  return await mp3(v.src);
+}
+/* 一定回傳網址或 null，不會丟錯。網路失敗的 30 秒後才再試，不會一直打擾免費服務 */
+function find(word){
+  let o=recs.get(word);if(!o)recs.set(word,o={});
+  if(o.url!==undefined)return Promise.resolve(o.url);
+  if(o.p)return o.p;
+  if(o.at&&Date.now()-o.at<3e4)return Promise.resolve(null);
+  return o.p=lookup(word).then(u=>o.url=u,()=>{o.at=Date.now();return null}).then(u=>{o.p=null;return u});
+}
+/* 先把接下來幾張的錄音抓好，一個一個來 */
+let warmN=0;
+async function warm(words){const n=++warmN;for(const w of new Set(words)){if(n!==warmN||navigator.onLine===false)return;await find(w)}}
 
 /* ================= 麻糬 ================= */
 const CAT=`<svg viewBox="0 0 140 104" aria-hidden="true">
@@ -639,10 +715,10 @@ const listen='<div class="mini"><button data-say="word">再聽一次</button><bu
 /* ================= 刷卡 ================= */
 let cur=null,busy=false,flipped=false;
 function openPlay(){ensureDay();$('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);next()}
-function closePlay(){synth&&synth.cancel();cur=null;Q=null;clearTimeout(qT);clearTimeout(aheadT);ahead=null;calm();$('#play').hidden=true;$('#view').hidden=$('#nav').hidden=false}
+function closePlay(){hush();cur=null;Q=null;clearTimeout(qT);clearTimeout(aheadT);ahead=null;calm();$('#play').hidden=true;$('#view').hidden=$('#nav').hidden=false}
 function progress(){const d=S.day,left=d.q.reduce((n,i)=>n+(i[0]==='M'?2:1),0);$('#track').style.width=(d.done+left?100*d.done/(d.done+left):0)+'%'}
 function next(){
-  busy=false;flipped=false;calm();
+  hush();busy=false;flipped=false;calm();
   const it=S.day.q[0];progress();
   if(!it){finish();return}
   const w=BY[it[1]],type=it[0];cur={type,w};
@@ -656,7 +732,8 @@ function next(){
     <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   $('#stage').replaceChildren(el);
   $('#acts').innerHTML=type==='M'?'<button class="btn" data-act="meet">認識了</button>':'<button class="btn" data-act="flip">翻面</button>';
-  if(type!=='R')speak(w.word);
+  if(type!=='R')say(w.word);
+  warm(S.day.q.slice(0,5).map(i=>i[1]));
 }
 function flip(){
   if(flipped||busy||!cur||!'LR'.includes(cur.type))return;flipped=true;
@@ -674,7 +751,7 @@ function rate(g){
   const spin=g===2&&d.combo%5===0;
   if(!d.q.length)got=sticker();             // 最後一張：貼紙跟著這次作答一起存，動畫中關掉網頁也不會少
   save();
-  if(g===0){shake();mood('tilt',1200);const t0=Date.now();speak(w.word,()=>setTimeout(next,Math.max(150,900-(Date.now()-t0))))}
+  if(g===0){shake();mood('tilt',1200);const t0=Date.now();say(w.word,()=>setTimeout(next,Math.max(150,900-(Date.now()-t0))))}
   else if(g===1){mood('nod',500);setTimeout(next,420)}
   else{cheer(spin);later(next,still()?900:2100)}
 }
@@ -697,7 +774,7 @@ function openQuiz(){
   $('#view').hidden=$('#nav').hidden=true;$('#play').hidden=false;window.scrollTo(0,0);$('#buddy').innerHTML=CAT;mood('idle',0);qNext();
 }
 function qNext(){
-  if(!Q)return;busy=false;flipped=false;calm();
+  if(!Q)return;hush();busy=false;flipped=false;calm();
   $('#track').style.width=100*Q.i/Q.ws.length+'%';
   if(Q.i>=Q.ws.length){qFinish();return}
   const w=BY[Q.ws[Q.i]];cur={type:'Q',w};Q.ans=false;Q.opts=choices(w.word);
@@ -708,7 +785,8 @@ function qNext(){
     <div class="face back" aria-hidden="true">${tape}<div class="photo"><div class="emo">${w.emoji}</div>${big(w)}${ipa(w)}<div class="zh">${w.zh}</div></div>${full(w)}${listen}</div>`;
   $('#stage').replaceChildren(el);
   $('#acts').innerHTML='<div class="opts">'+Q.opts.map((z,k)=>`<button data-opt="${k}">${z}</button>`).join('')+'</div>';
-  speak(w.word);
+  say(w.word);
+  warm(Q.ws.slice(Q.i,Q.i+4));
 }
 function answer(k){
   if(!Q||Q.ans)return;Q.ans=true;
@@ -717,7 +795,7 @@ function answer(k){
   if(right){Q.right++;cheer();later(()=>{if(Q){Q.i++;qNext()}},still()?900:2100);return}
   bs[k].classList.add('no');Q.wrong.push(w.word);shake();mood('tilt',1200);
   const p=$('.polaroid');p.classList.add('flip');p.querySelector('.front').setAttribute('aria-hidden','true');p.querySelector('.front').inert=true;p.querySelector('.back').removeAttribute('aria-hidden');
-  speak(w.word);
+  say(w.word);
   qT=setTimeout(()=>{if(Q)$('#acts').innerHTML=`<button class="btn" data-act="qnext">${Q.i+1<Q.ws.length?'下一題':'看結果'}</button>`},700);
 }
 function qFinish(){
@@ -818,10 +896,10 @@ document.addEventListener('click',e=>{
   if(b.id==='quit'){if(Q||ahead||!busy){closePlay();go('home')}}
   else if(x.go)go(x.go);
   else if(x.say){
-    const t=cur&&(x.say==='ex'?cur.w.example_en:cur.w.word);
-    if(ahead){const f=ahead,n=++sayN;clearTimeout(aheadT);speak(t,()=>{if(ahead===f&&n===sayN)aheadT=setTimeout(runAhead,700)})}   // 動畫中按聽發音：聽完再換下一張
-    else if(!busy&&cur)speak(t)}
-  else if(x.w)speak(x.w);
+    const ex=x.say==='ex',voc=ex?speak:say,t=cur&&(ex?cur.w.example_en:cur.w.word);
+    if(ahead){const f=ahead,n=++sayN;clearTimeout(aheadT);voc(t,()=>{if(ahead===f&&n===sayN)aheadT=setTimeout(runAhead,700)})}   // 動畫中按聽發音：聽完再換下一張
+    else if(!busy&&cur)voc(t)}
+  else if(x.w)say(x.w);
   else if(x.opt)answer(+x.opt);
   else if(x.rate)rate(+x.rate);
   else if(x.act==='start')openPlay();
@@ -835,8 +913,8 @@ document.addEventListener('click',e=>{
   else if(x.act==='qnext'){if(Q){Q.i++;qNext()}}
 });
 /* 從背景回來：停掉卡住的語音；不在刷卡時順便檢查是否換日 */
-document.addEventListener('visibilitychange',()=>{if(document.hidden){synth&&synth.cancel()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
-load();go('home');
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hush()}else if(!cur&&(!S.day||S.day.d!==dayNo()))go(tab)});
+load();go('home');warm(S.day.q.slice(0,2).map(i=>i[1]));
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 </body>
